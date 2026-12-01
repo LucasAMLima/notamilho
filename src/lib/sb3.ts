@@ -56,7 +56,7 @@ export function analisarProjetoJson(json: { targets: Alvo[] }): Sb3Evidencias {
     listas += Object.keys(t.lists ?? {}).length
     blocosProprios += blocos.filter((b) => b.opcode === 'procedures_definition').length
     return {
-      nome: t.isStage ? 'Palco' : t.name,
+      nome: t.isStage ? 'Palco' : String(t.name ?? 'Ator').slice(0, 100),
       scripts: topo.length,
       blocos: blocos.length,
       fantasias: t.costumes?.length ?? 0,
@@ -73,12 +73,39 @@ export function analisarProjetoJson(json: { targets: Alvo[] }): Sb3Evidencias {
   }
 }
 
+/** Limite do project.json descompactado: projetos grandes ficam bem abaixo; acima disso é suspeito (zip bomb). */
+const MAX_PROJECT_JSON = 32 * 1024 * 1024
+
 export async function analisarSb3(arquivo: File): Promise<Sb3Evidencias> {
   const dados = new Uint8Array(await arquivo.arrayBuffer())
+  // Confere o conteúdo, não só a extensão: todo .sb3 é um zip (começa com "PK\x03\x04").
+  if (dados.length < 4 || dados[0] !== 0x50 || dados[1] !== 0x4b || dados[2] !== 0x03 || dados[3] !== 0x04) {
+    throw new Error('Este arquivo não é um .sb3 válido.')
+  }
+  let grandeDemais = false
   const arquivos = await new Promise<Record<string, Uint8Array>>((res, rej) =>
-    unzip(dados, { filter: (f) => f.name === 'project.json' }, (err, out) => (err ? rej(new Error('Não consegui abrir o .sb3. O arquivo está corrompido?')) : res(out))),
+    unzip(dados, {
+      filter: (f) => {
+        if (f.name !== 'project.json') return false
+        if (f.originalSize > MAX_PROJECT_JSON) { grandeDemais = true; return false }
+        return true
+      },
+    }, (err, out) => (err ? rej(new Error('Não consegui abrir o .sb3. O arquivo está corrompido?')) : res(out))),
   )
+  if (grandeDemais) throw new Error('O project.json deste .sb3 é grande demais para analisar.')
   const pj = arquivos['project.json']
   if (!pj) throw new Error('O arquivo não tem project.json. É mesmo um projeto Scratch 3?')
-  return analisarProjetoJson(JSON.parse(new TextDecoder().decode(pj)))
+  // Defesa extra: o tamanho declarado no zip pode mentir.
+  if (pj.length > MAX_PROJECT_JSON) throw new Error('O project.json deste .sb3 é grande demais para analisar.')
+  let json: unknown
+  try { json = JSON.parse(new TextDecoder().decode(pj)) } catch { throw new Error('O project.json do .sb3 está corrompido.') }
+  if (!formatoValido(json)) throw new Error('O project.json não tem o formato do Scratch 3.')
+  return analisarProjetoJson(json)
+}
+
+/** Confere a forma mínima do project.json antes de confiar nele. */
+function formatoValido(j: unknown): j is { targets: Alvo[] } {
+  if (!j || typeof j !== 'object' || !Array.isArray((j as { targets?: unknown }).targets)) return false
+  const alvos = (j as { targets: unknown[] }).targets
+  return alvos.length <= 1000 && alvos.every((t) => !!t && typeof t === 'object' && typeof (t as Alvo).blocks === 'object' && (t as Alvo).blocks !== null)
 }

@@ -5,8 +5,8 @@
 /* Design system "Caderno de campo"
    Contraste AA verificado (ver DESIGN-SYSTEM.md). */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Literata", Georgia, serif;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Literata Variable", "Literata", Georgia, serif;
 
   --color-mata-50: #eef3ea;
   --color-mata-100: #dbe7d6;

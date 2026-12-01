@@ -9,14 +9,10 @@
     <meta property="og:title" content="Notamilho" />
     <meta property="og:description" content="Notamilho: painel de avaliação de projetos do Agrinho." />
     <meta property="og:type" content="website" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Literata:opsz,wght@7..72,500;7..72,600&display=swap" rel="stylesheet" />
+    <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
     <title>Notamilho</title>
-    <script>
-      try { var t = localStorage.getItem('notamilho:tema'); if (t === 'escuro' || (t !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches)) { document.documentElement.classList.add('dark'); document.documentElement.style.colorScheme = 'dark' } } catch (e) {}
-    </script>
+    <!-- Arquivo externo (e não inline) para a CSP poder proibir scripts inline. -->
+    <script src="%BASE_URL%tema-inicial.js"></script>
   </head>
   <body>
     <div id="root"></div>

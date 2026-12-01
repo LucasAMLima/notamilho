@@ -7,6 +7,7 @@ import * as api from '@/lib/api'
 import { statusProjeto, subcategoriaPorAno, subcategorias } from '@/lib/rotulos'
 import type { StatusProjeto, TipoProjeto } from '@/lib/types'
 import { Botao, Cabecalho, Cartao, Campo, Dialogo, Entrada, Erro, EsqueletoLista, Selecao, cx, useTitulo } from '@/components/ui'
+import { linkGithubValido } from '@/lib/seguranca'
 
 type Erros = Partial<Record<'nomeProjeto' | 'nomeEstudante' | 'linkProjeto' | 'arquivo' | 'anoEscolar' | 'rubricaId', string>>
 
@@ -65,7 +66,7 @@ function ProjetoForm({ inicial }: { inicial?: api.ProjetoLinha }) {
     if (!v.nomeProjeto.trim()) e.nomeProjeto = 'Informe o nome do projeto'
     if (!v.nomeEstudante.trim()) e.nomeEstudante = 'Informe o nome do estudante'
     if (!v.rubricaId) e.rubricaId = 'Escolha a rubrica'
-    if (tipo === 'github' && !/^https:\/\/github\.com\/[^/\s]+\/[^/\s]+/.test(v.linkProjeto.trim())) e.linkProjeto = 'Use o endereço do repositório, como https://github.com/usuario/projeto'
+    if (tipo === 'github' && !linkGithubValido(v.linkProjeto)) e.linkProjeto = 'Use o endereço do repositório, como https://github.com/usuario/projeto'
     if (tipo === 'scratch') {
       if (!sub) e.anoEscolar = 'Escolha o ano escolar para definir a subcategoria'
       if (!arquivo && !editando) e.arquivo = 'Envie o arquivo .sb3 do projeto'

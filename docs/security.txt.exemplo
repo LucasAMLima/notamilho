@@ -1,0 +1,5 @@
+# Copie para public/.well-known/security.txt e preencha antes de publicar.
+Contact: mailto:seguranca@SEU-DOMINIO
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: pt-BR, en
+Canonical: https://SEU-DOMINIO/.well-known/security.txt

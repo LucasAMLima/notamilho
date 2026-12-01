@@ -7,6 +7,7 @@ import { dataCurta, dataHora, statusProjeto, subcategorias, tipos } from '@/lib/
 import { useSessao } from '@/lib/sessao'
 import type { Sb3Evidencias } from '@/lib/types'
 import { Abas, Botao, Cabecalho, Cartao, Confirmar, Erro, EsqueletoLista, Selo, Vazio, classeBotao, useTitulo } from '@/components/ui'
+import { hrefSeguro } from '@/lib/seguranca'
 
 export function ProjetoDetalhe() {
   const { id } = useParams({ strict: false }) as { id: string }
@@ -68,8 +69,10 @@ export function ProjetoDetalhe() {
             </Cartao>
             <Cartao className="p-5">
               <h2 className="mb-3 font-sans text-[15px] font-semibold">{p.tipo === 'github' ? 'Repositório' : 'Arquivo'}</h2>
-              {p.tipo === 'github' ? (
-                <a href={p.linkProjeto} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 break-all font-medium text-mata-700 hover:underline">
+              {p.tipo === 'github' && !hrefSeguro(p.linkProjeto) ? (
+                <p className="break-all text-cinza-600">{p.linkProjeto || '—'} <span className="text-[14px]">(link inválido, não aberto)</span></p>
+              ) : p.tipo === 'github' ? (
+                <a href={hrefSeguro(p.linkProjeto)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 break-all font-medium text-mata-700 hover:underline">
                   {p.linkProjeto}<ExternalLink className="size-4 shrink-0" aria-hidden /><span className="sr-only">(abre em nova aba)</span>
                 </a>
               ) : (

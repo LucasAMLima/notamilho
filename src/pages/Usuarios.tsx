@@ -7,6 +7,7 @@ import { dataCurta, perfis } from '@/lib/rotulos'
 import { useSessao } from '@/lib/sessao'
 import type { Perfil, Usuario } from '@/lib/types'
 import { Botao, Cabecalho, Campo, Cartao, Dialogo, Entrada, Erro, EsqueletoLista, Selecao, Selo, useTitulo } from '@/components/ui'
+import { problemaNaSenha, SENHA_MIN } from '@/lib/seguranca'
 
 export function Usuarios() {
   useTitulo('Usuários')
@@ -97,7 +98,8 @@ function NovoUsuario({ aberto, aoMudar }: { aberto: boolean; aoMudar: (v: boolea
     const er: Record<string, string> = {}
     if (!v.nome.trim()) er.nome = 'Informe o nome'
     if (!/^\S+@\S+\.\S+$/.test(v.email)) er.email = 'E-mail inválido'
-    if (v.senha.length < 6) er.senha = 'Mínimo de 6 caracteres'
+    const ps = problemaNaSenha(v.senha, v.email)
+    if (ps) er.senha = ps
     setErros(er)
     if (!Object.keys(er).length) criar.mutate()
   }
@@ -107,7 +109,7 @@ function NovoUsuario({ aberto, aoMudar }: { aberto: boolean; aoMudar: (v: boolea
         {erros.geral && <p role="alert" className="rounded-md bg-erro-50 px-3 py-2 text-[14px] text-erro-700">{erros.geral}</p>}
         <Campo rotulo="Nome" obrigatorio erro={erros.nome}>{(p) => <Entrada {...p} value={v.nome} onChange={(e) => setV({ ...v, nome: e.target.value })} />}</Campo>
         <Campo rotulo="E-mail" obrigatorio erro={erros.email}>{(p) => <Entrada {...p} type="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} />}</Campo>
-        <Campo rotulo="Senha temporária" obrigatorio erro={erros.senha} dica="Pelo menos 6 caracteres">{(p) => <Entrada {...p} type="text" autoComplete="off" value={v.senha} onChange={(e) => setV({ ...v, senha: e.target.value })} />}</Campo>
+        <Campo rotulo="Senha temporária" obrigatorio erro={erros.senha} dica={`Pelo menos ${SENHA_MIN} caracteres, sem senhas comuns`}>{(p) => <Entrada {...p} type="text" autoComplete="off" value={v.senha} onChange={(e) => setV({ ...v, senha: e.target.value })} />}</Campo>
         <Campo rotulo="Perfil" dica={perfis[v.perfil].descricao}>{(p) => (
           <Selecao {...p} value={v.perfil} onChange={(e) => setV({ ...v, perfil: e.target.value as Perfil })}>
             {Object.entries(perfis).map(([k, x]) => <option key={k} value={k}>{x.rotulo}</option>)}
@@ -130,8 +132,8 @@ function ResetarSenha({ u, aoFechar }: { u: Usuario | null; aoFechar: () => void
   })
   return (
     <Dialogo aberto={!!u} aoMudar={(v) => { if (!v) { aoFechar(); setSenha(''); setErro(null) } }} titulo="Resetar senha" descricao={u ? `${u.nome} vai precisar criar uma nova senha no próximo acesso.` : ''}
-      rodape={<><Botao variante="secundario" onClick={aoFechar}>Cancelar</Botao><Botao onClick={() => (senha.length < 6 ? setErro('Mínimo de 6 caracteres') : m.mutate())} carregando={m.isPending}>Redefinir senha</Botao></>}>
-      <Campo rotulo="Nova senha temporária" erro={erro} dica="Pelo menos 6 caracteres">{(p) => <Entrada {...p} autoComplete="off" value={senha} onChange={(e) => setSenha(e.target.value)} />}</Campo>
+      rodape={<><Botao variante="secundario" onClick={aoFechar}>Cancelar</Botao><Botao onClick={() => { const ps = problemaNaSenha(senha, u?.email); if (ps) setErro(ps); else m.mutate() }} carregando={m.isPending}>Redefinir senha</Botao></>}>
+      <Campo rotulo="Nova senha temporária" erro={erro} dica={`Pelo menos ${SENHA_MIN} caracteres, sem senhas comuns`}>{(p) => <Entrada {...p} autoComplete="off" value={senha} onChange={(e) => setSenha(e.target.value)} />}</Campo>
     </Dialogo>
   )
 }

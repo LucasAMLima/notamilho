@@ -1,0 +1,52 @@
+name: Segurança e qualidade
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 9 * * 1' # toda segunda, 06:17 em Brasília: pega vulnerabilidades novas nas dependências
+
+# Menor privilégio: o fluxo só lê o código.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  segredos:
+    name: Varredura de segredos (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      # Actions fixadas por SHA (o comentário diz a versão).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # histórico completo: segredo "apagado" continua no histórico
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+
+  build:
+    name: Auditoria, lint e build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Vulnerabilidades altas ou críticas nas dependências
+        run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npm run build
+      - name: Nada de segredo nem source map no build
+        run: |
+          if find dist -name '*.map' | grep -q .; then echo "Source map no build"; exit 1; fi
+          if grep -rEl '(sk_live_|sk-ant-|sk-proj-|AKIA[0-9A-Z]{16}|ghp_[0-9A-Za-z]{36}|service_role|-----BEGIN [A-Z ]*PRIVATE KEY)' dist; then echo "Possível segredo no build"; exit 1; fi

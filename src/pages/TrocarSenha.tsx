@@ -6,6 +6,7 @@ import * as api from '@/lib/api'
 import { useSessao } from '@/lib/sessao'
 import { Botao, Campo, Entrada, useTitulo } from '@/components/ui'
 import { Marca } from '@/components/layout/Shell'
+import { problemaNaSenha, SENHA_MIN } from '@/lib/seguranca'
 
 export function TrocarSenha() {
   useTitulo('Criar nova senha')
@@ -16,7 +17,8 @@ export function TrocarSenha() {
   const [tentou, setTentou] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const regras = [
-    { ok: senha.length >= 6, texto: 'Pelo menos 6 caracteres' },
+    { ok: senha.length >= SENHA_MIN, texto: `Pelo menos ${SENHA_MIN} caracteres` },
+    { ok: senha.length >= SENHA_MIN && !problemaNaSenha(senha, usuario?.email), texto: 'Não é uma senha comum nem contém seu e-mail' },
     { ok: senha.length > 0 && senha === conf, texto: 'As duas senhas são iguais' },
   ]
 
@@ -42,10 +44,10 @@ export function TrocarSenha() {
         <h1 className="text-[30px]">Crie sua senha</h1>
         <p className="mt-2 text-cinza-600">Olá{usuario ? `, ${usuario.nome.split(' ')[0]}` : ''}. Sua senha atual é temporária. Escolha uma nova para continuar.</p>
         <form onSubmit={enviar} noValidate className="mt-8 flex flex-col gap-5">
-          <Campo rotulo="Nova senha" erro={tentou && !regras[0].ok ? 'A senha precisa ter pelo menos 6 caracteres' : null}>
+          <Campo rotulo="Nova senha" erro={tentou ? problemaNaSenha(senha, usuario?.email) : null}>
             {(p) => <Entrada {...p} type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} />}
           </Campo>
-          <Campo rotulo="Confirme a nova senha" erro={tentou && !regras[1].ok ? 'As senhas não são iguais' : null}>
+          <Campo rotulo="Confirme a nova senha" erro={tentou && !regras[2].ok ? 'As senhas não são iguais' : null}>
             {(p) => <Entrada {...p} type="password" autoComplete="new-password" value={conf} onChange={(e) => setConf(e.target.value)} />}
           </Campo>
           <ul className="flex flex-col gap-1.5 text-[14px]" aria-label="Requisitos da senha">
