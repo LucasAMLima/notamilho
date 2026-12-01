@@ -12,7 +12,7 @@ aplicarTema()
 
 function Avisos() {
   const { escuro } = useTema()
-  return <Toaster theme={escuro ? 'dark' : 'light'} position="bottom-right" closeButton toastOptions={{ style: { fontFamily: 'Inter, system-ui, sans-serif' } }} />
+  return <Toaster theme={escuro ? 'dark' : 'light'} position="bottom-right" closeButton toastOptions={{ style: { fontFamily: '"Plus Jakarta Sans", system-ui, sans-serif' } }} />
 }
 
 const cliente = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false } } })

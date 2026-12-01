@@ -66,9 +66,9 @@ export function Projetos() {
               </thead>
               <tbody>
                 {q.data.itens.map((p) => (
-                  <tr key={p.id} className="border-t border-cinza-200 hover:bg-mata-50/40">
+                  <tr key={p.id} className="border-t border-cinza-200 hover:bg-petroleo-50/40">
                     <td className="px-4 py-3">
-                      <Link to="/projetos/$id" params={{ id: p.id }} className="font-semibold text-tinta hover:text-mata-700 hover:underline">{p.nomeProjeto}</Link>
+                      <Link to="/projetos/$id" params={{ id: p.id }} className="font-semibold text-tinta hover:text-petroleo-700 hover:underline">{p.nomeProjeto}</Link>
                       <div className="text-[13px] text-cinza-600">{p.nomeEstudante}{p.nre && ` · NRE ${p.nre}`}</div>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">{tipos[p.tipo]} · {subcategoriaCurta[p.subcategoria]}</td>
@@ -83,7 +83,7 @@ export function Projetos() {
             <ul className="divide-y divide-cinza-200 md:hidden">
               {q.data.itens.map((p) => (
                 <li key={p.id}>
-                  <Link to="/projetos/$id" params={{ id: p.id }} className="flex items-start justify-between gap-3 px-4 py-3.5 active:bg-mata-50">
+                  <Link to="/projetos/$id" params={{ id: p.id }} className="flex items-start justify-between gap-3 px-4 py-3.5 active:bg-petroleo-50">
                     <span className="min-w-0">
                       <span className="block font-semibold">{p.nomeProjeto}</span>
                       <span className="block text-[13px] text-cinza-600">{p.nomeEstudante} · {tipos[p.tipo]} {subcategoriaCurta[p.subcategoria]}</span>

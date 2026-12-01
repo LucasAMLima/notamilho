@@ -8,10 +8,10 @@ const tons: Record<Tom, string> = {
   aviso: 'bg-aviso-50 text-aviso-700',
   sucesso: 'bg-sucesso-50 text-sucesso-700',
   erro: 'bg-erro-50 text-erro-700',
-  destaque: 'bg-trigo-100 text-trigo-900',
+  destaque: 'bg-sol-100 text-sol-900',
 }
 const pontos: Record<Tom, string> = {
-  neutro: 'bg-cinza-500', info: 'bg-info-700', aviso: 'bg-aviso-700', sucesso: 'bg-sucesso-700', erro: 'bg-erro-700', destaque: 'bg-trigo-700',
+  neutro: 'bg-cinza-500', info: 'bg-info-700', aviso: 'bg-aviso-700', sucesso: 'bg-sucesso-700', erro: 'bg-erro-700', destaque: 'bg-sol-700',
 }
 
 export function Selo({ tom = 'neutro', children, ponto = true, className }: { tom?: Tom; children: ReactNode; ponto?: boolean; className?: string }) {

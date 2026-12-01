@@ -150,7 +150,7 @@ function Editor({ dados }: { dados: Awaited<ReturnType<typeof api.obterAvaliacao
 
       {somenteLeitura && <p className="mb-4 rounded-md bg-info-50 px-4 py-3 text-[14px] text-info-700">Seu perfil é de visualização: você pode consultar, mas não alterar a avaliação.</p>}
       {rascunho && sujo && (
-        <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-trigo-100 px-4 py-3 text-[14px] text-trigo-900">
+        <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-sol-100 px-4 py-3 text-[14px] text-sol-900">
           <span>Restauramos um rascunho não salvo de {dataHora(rascunho.em)}.</span>
           <Botao variante="secundario" tamanho="sm" onClick={descartarRascunho}>Descartar rascunho</Botao>
         </div>
@@ -164,7 +164,7 @@ function Editor({ dados }: { dados: Awaited<ReturnType<typeof api.obterAvaliacao
               <li key={c.id}>
                 <button type="button" onClick={() => setAtual(c.id)} aria-current={atual === c.id ? 'step' : undefined}
                   className={cx('flex h-10 items-center gap-1.5 rounded-md border px-3 text-[14px] transition-colors',
-                    atual === c.id ? 'border-mata-700 bg-mata-700 text-white' : feito ? 'border-mata-200 bg-mata-50 text-mata-800 hover:border-mata-400' : 'border-cinza-300 bg-superficie hover:border-cinza-400')}>
+                    atual === c.id ? 'border-petroleo-700 bg-petroleo-700 text-white' : feito ? 'border-petroleo-200 bg-petroleo-50 text-petroleo-800 hover:border-petroleo-400' : 'border-cinza-300 bg-superficie hover:border-cinza-400')}>
                   {feito ? <Check className="size-3.5" aria-hidden /> : <span className="num text-[13px] opacity-70">{c.desempate ? 'D' : i + 1}</span>}
                   <span className="max-w-[16ch] truncate">{c.nome.replace(/^Desempate: /, 'Desempate')}</span>
                   <span className="sr-only">{feito ? '(concluído)' : '(pendente)'}</span>
@@ -174,7 +174,7 @@ function Editor({ dados }: { dados: Awaited<ReturnType<typeof api.obterAvaliacao
           })}
           <li>
             <button type="button" onClick={() => setAtual(CONCLUSAO)} aria-current={atual === CONCLUSAO ? 'step' : undefined}
-              className={cx('flex h-10 items-center rounded-md border px-3 text-[14px] font-medium', atual === CONCLUSAO ? 'border-mata-700 bg-mata-700 text-white' : 'border-cinza-300 bg-superficie hover:border-cinza-400')}>
+              className={cx('flex h-10 items-center rounded-md border px-3 text-[14px] font-medium', atual === CONCLUSAO ? 'border-petroleo-700 bg-petroleo-700 text-white' : 'border-cinza-300 bg-superficie hover:border-cinza-400')}>
               Conclusão
             </button>
           </li>
@@ -201,8 +201,8 @@ function Editor({ dados }: { dados: Awaited<ReturnType<typeof api.obterAvaliacao
                 <legend className="mb-2 text-sm font-medium text-cinza-800">Situação ao salvar</legend>
                 <div className="grid gap-2 sm:grid-cols-3">
                   {([['aguardando_revisao', 'Aguardando revisão', 'A nota ainda precisa da conferência de uma pessoa.'], ['revisado', 'Revisado', 'Conferi todos os critérios.'], ['rejeitado', 'Rejeitado', 'O projeto não atende às regras do concurso.']] as const).map(([k, t, d]) => (
-                    <label key={k} className={cx('flex cursor-pointer items-start gap-2.5 rounded-md border p-3', situacao === k ? (k === 'rejeitado' ? 'border-erro-600 bg-erro-50 ring-1 ring-erro-600' : 'border-mata-700 bg-mata-50 ring-1 ring-mata-700') : 'border-cinza-300 hover:border-cinza-400')}>
-                      <input type="radio" name="situacao" value={k} checked={situacao === k} onChange={() => { setSituacao(k); setSujo(true) }} className="mt-1 size-4 accent-mata-700" />
+                    <label key={k} className={cx('flex cursor-pointer items-start gap-2.5 rounded-md border p-3', situacao === k ? (k === 'rejeitado' ? 'border-erro-600 bg-erro-50 ring-1 ring-erro-600' : 'border-petroleo-700 bg-petroleo-50 ring-1 ring-petroleo-700') : 'border-cinza-300 hover:border-cinza-400')}>
+                      <input type="radio" name="situacao" value={k} checked={situacao === k} onChange={() => { setSituacao(k); setSujo(true) }} className="mt-1 size-4 accent-petroleo-700" />
                       <span><span className="block font-semibold">{t}</span><span className="text-[13px] text-cinza-600">{d}</span></span>
                     </label>
                   ))}
@@ -261,7 +261,7 @@ function Evidencias({ projeto }: { projeto: Projeto }) {
     <Cartao className="p-5">
       <h3 className="mb-2 font-sans text-[15px] font-semibold">{projeto.tipo === 'github' ? 'Repositório do estudante' : 'Arquivo'}</h3>
       {projeto.tipo === 'github'
-        ? <a href={projeto.linkProjeto} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 break-all font-medium text-mata-700 hover:underline">{projeto.linkProjeto}<ExternalLink className="size-4 shrink-0" aria-hidden /><span className="sr-only">(abre em nova aba)</span></a>
+        ? <a href={projeto.linkProjeto} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 break-all font-medium text-petroleo-700 hover:underline">{projeto.linkProjeto}<ExternalLink className="size-4 shrink-0" aria-hidden /><span className="sr-only">(abre em nova aba)</span></a>
         : <p className="text-cinza-600">Sem análise do arquivo. Reanalise na página do projeto.</p>}
       <p className="mt-3 text-[14px] text-cinza-600">Abra o projeto em outra aba e confira os itens de cada critério.</p>
     </Cartao>
@@ -322,7 +322,7 @@ function PainelCriterio({ c, n, ro, aoMudar, posicao }: { c: Criterio; n: NotaCr
               </fieldset>
 
               {nivelSugerido && (
-                <div className={cx('mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md px-4 py-2.5 text-[14px]', sugestao === n.nivelId ? 'bg-sucesso-50 text-sucesso-700' : 'bg-trigo-100 text-trigo-900')}>
+                <div className={cx('mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md px-4 py-2.5 text-[14px]', sugestao === n.nivelId ? 'bg-sucesso-50 text-sucesso-700' : 'bg-sol-100 text-sol-900')}>
                   <span className="flex items-center gap-2"><Lightbulb className="size-4" aria-hidden />
                     {sugestao === n.nivelId ? <>O nível escolhido bate com os itens marcados.</> : <>Pelos itens marcados, a regra indica <strong>{nivelSugerido.descricao} ({nivelSugerido.pontos} pts)</strong>.</>}
                   </span>
@@ -334,13 +334,13 @@ function PainelCriterio({ c, n, ro, aoMudar, posicao }: { c: Criterio; n: NotaCr
                 <legend className="mb-2 text-sm font-medium text-cinza-800">Nível atingido</legend>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {niveis.map((l, i) => (
-                    <label key={l.id} className={cx('relative flex cursor-pointer flex-col rounded-md border p-3 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-mata-600',
-                      n.nivelId === l.id ? 'border-mata-700 bg-mata-50 ring-1 ring-mata-700' : 'border-cinza-300 hover:border-cinza-400')}>
+                    <label key={l.id} className={cx('relative flex cursor-pointer flex-col rounded-md border p-3 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-petroleo-600',
+                      n.nivelId === l.id ? 'border-petroleo-700 bg-petroleo-50 ring-1 ring-petroleo-700' : 'border-cinza-300 hover:border-cinza-400')}>
                       <input type="radio" name={`nivel-${c.id}`} className="sr-only" checked={n.nivelId === l.id} onChange={() => aoMudar({ nivelId: l.id })} aria-keyshortcuts={String(i + 1)} />
                       <span className="num text-[22px] font-semibold leading-none">{l.pontos}</span>
                       <span className="mt-1 text-[14px] font-medium">{l.descricao}</span>
                       <span className="text-[12px] text-cinza-600">Nível {l.nivel} · tecla {i + 1}</span>
-                      {sugestao === l.id && <span className="absolute right-2 top-2 text-trigo-700" title="Sugerido"><Lightbulb className="size-4" aria-hidden /><span className="sr-only">(sugerido)</span></span>}
+                      {sugestao === l.id && <span className="absolute right-2 top-2 text-sol-700" title="Sugerido"><Lightbulb className="size-4" aria-hidden /><span className="sr-only">(sugerido)</span></span>}
                     </label>
                   ))}
                 </div>

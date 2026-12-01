@@ -38,7 +38,7 @@ export function TrocarSenha() {
   return (
     <main className="flex min-h-dvh items-center justify-center px-5 py-12">
       <div className="w-full max-w-sm">
-        <div className="mb-8 text-mata-700"><Marca claro={false} /></div>
+        <div className="mb-8 text-petroleo-700"><Marca claro={false} /></div>
         <h1 className="text-[30px]">Crie sua senha</h1>
         <p className="mt-2 text-cinza-600">Olá{usuario ? `, ${usuario.nome.split(' ')[0]}` : ''}. Sua senha atual é temporária. Escolha uma nova para continuar.</p>
         <form onSubmit={enviar} noValidate className="mt-8 flex flex-col gap-5">

@@ -1,42 +1,47 @@
-# Design system "Caderno de campo" (Notamilho)
+# Design system "Colheita" (Notamilho)
 
-Sensação: editorial e sóbrio, com cara de documento oficial de banca. Feito para quem corrige projetos por horas.
+Sensação: escolar e acolhedor, com contraste firme. Azul-petróleo como base, amarelo-sol nos destaques e cantos bem arredondados. Escolhida pelo Lucas em 01/12/2026 (substitui a direção A, Caderno de campo).
 
 ## Tipografia
-- **Literata** (serifa, 500/600): títulos e números (notas, contadores), com `font-variant-numeric: tabular-nums`.
-- **Inter** (400/500/600): texto, rótulos, controles. Corpo 15 px; inputs 16 px no celular (evita zoom no iOS).
+- **Plus Jakarta Sans** (400 a 800) em tudo: títulos em 800 com espaçamento -0,015em; números (notas, contadores) em 700 com `tabular-nums`.
+- Corpo 15 px com entrelinha 1,6; inputs 16 px no celular (evita zoom no iOS).
 - Escala: 12 · 13 · 14 · 15 · 21–22 · 28 · 34 px. `font-display: swap`.
 
 ## Cores (tokens em `src/styles/app.css`)
 | Token | Hex | Uso |
 |---|---|---|
-| mata-700 | #1e4d3a | Primária: menu, botão primário, seleção |
-| mata-600 | #2c6a50 | Item ativo do menu, foco |
-| mata-50 | #eef3ea | Fundos de seleção |
-| trigo-400 | #e8b931 | Destaque (marca, "pular para o conteúdo") |
-| trigo-100 / 900 | #fbf1cf / #2b2100 | Selo de destaque, avisos de demo |
-| papel | #fbfbf7 | Fundo da página |
-| tinta | #17201b | Texto principal |
-| cinza 50–950 | #f6f7f4 → #111613 | Neutros |
+| petroleo-700 | #0f4c5c | Primária: menu, botão primário, seleção |
+| petroleo-600 | #175f6e | Item ativo do menu, hover |
+| petroleo-50 / 100 | #e8f3f5 / #cfe6ea | Fundos de seleção |
+| sol-400 | #ffc93c | Destaque: marca, barra do item ativo, foco no menu, "pular para o conteúdo" |
+| sol-100 / 900 | #fff3cc / #3a2a00 | Selo de destaque, avisos de demo |
+| papel | #fffdf6 | Fundo da página (off-white quente) |
+| tinta | #10303a | Texto principal |
+| cinza 50–950 | #faf8f1 → #14130f | Neutros quentes |
 | sucesso / aviso / erro / info | 700 sobre 50 | Status |
+
+Modo escuro: papel #0b181c, superfície #13252b, tinta #eaf2f3; textos em petroleo-700/800 viram #8fd3e0/#b9e4ec e foco #8fd3e0.
 
 ### Contraste verificado (WCAG AA = 4,5:1)
 | Par | Razão | Resultado |
 |---|---|---|
-| tinta / papel | 16,1:1 | AA |
-| cinza-600 / branco | 5,7:1 | AA |
-| branco / mata-700 | 9,6:1 | AA |
-| mata-100 / mata-700 | 7,5:1 | AA |
-| branco / mata-600 | 6,4:1 | AA |
-| trigo-900 / trigo-100 | 14,1:1 | AA |
+| tinta / papel | 13,7:1 | AA |
+| cinza-600 / branco | 6,8:1 | AA |
+| branco / petroleo-700 | 9,5:1 | AA |
+| texto do menu #d7ebef / petroleo-700 | 7,7:1 | AA |
+| branco / petroleo-600 | 7,2:1 | AA |
+| tinta / sol-400 | 9,1:1 | AA |
+| sol-900 / sol-100 | 12,5:1 | AA |
 | sucesso-700 / sucesso-50 | 5,8:1 | AA |
-| aviso-700 / aviso-50 | 5,4:1 | AA |
+| aviso-700 / aviso-50 | 5,7:1 | AA |
 | erro-700 / erro-50 | 6,5:1 | AA |
-| info-700 / info-50 | 6,0:1 | AA |
+| info-700 / info-50 | 5,9:1 | AA |
 | branco / erro-600 | 5,4:1 | AA |
+| escuro: tinta / papel | 15,9:1 | AA |
+| escuro: #8fd3e0 / superfície | 9,5:1 | AA |
 
 ## Espaçamento, raios, sombras
-Escala de 4 px (Tailwind). Raios 6 / 10 / 14 px. Sombras `card` (sutil) e `pop` (diálogos). Conteúdo até 1240 px.
+Escala de 4 px (Tailwind). Raios 8 / 12 / 18 px. Sombras `card` (bem suave) e `pop` (diálogos). Conteúdo até 1240 px.
 
 ## Movimento
 120 ms (hover) e 200 ms (base), curva `cubic-bezier(.2,.8,.2,1)`. Tudo desligado com `prefers-reduced-motion`.

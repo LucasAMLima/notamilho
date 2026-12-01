@@ -2,61 +2,62 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Design system "Caderno de campo"
-   Contraste AA verificado (ver DESIGN-SYSTEM.md). */
+/* Design system "Colheita" (Notamilho)
+   Azul petróleo + amarelo sol, Plus Jakarta Sans, cantos arredondados.
+   Contraste AA verificado (ver docs/DESIGN-SYSTEM.md). */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Literata", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 
-  --color-mata-50: #eef3ea;
-  --color-mata-100: #dbe7d6;
-  --color-mata-200: #b6cfb0;
-  --color-mata-300: #8bb187;
-  --color-mata-400: #5f9063;
-  --color-mata-500: #3d7350;
-  --color-mata-600: #2c6a50;
-  --color-mata-700: #1e4d3a;
-  --color-mata-800: #173b2d;
-  --color-mata-900: #102a20;
-  --color-mata-950: #0a1b14;
+  --color-petroleo-50: #e8f3f5;
+  --color-petroleo-100: #cfe6ea;
+  --color-petroleo-200: #a2ccd4;
+  --color-petroleo-300: #6fadb9;
+  --color-petroleo-400: #3f8c9b;
+  --color-petroleo-500: #22707f;
+  --color-petroleo-600: #175f6e;
+  --color-petroleo-700: #0f4c5c;
+  --color-petroleo-800: #0c3d4a;
+  --color-petroleo-900: #092e38;
+  --color-petroleo-950: #061f26;
 
-  --color-trigo-100: #fbf1cf;
-  --color-trigo-300: #f2d673;
-  --color-trigo-400: #e8b931;
-  --color-trigo-700: #7a5a00;
-  --color-trigo-900: #2b2100;
+  --color-sol-100: #fff3cc;
+  --color-sol-300: #ffe08a;
+  --color-sol-400: #ffc93c;
+  --color-sol-700: #8a6200;
+  --color-sol-900: #3a2a00;
 
   --color-superficie: #ffffff;
-  --color-papel: #fbfbf7;
-  --color-tinta: #17201b;
-  --color-cinza-50: #f6f7f4;
-  --color-cinza-100: #eceee9;
-  --color-cinza-200: #dfe3da;
-  --color-cinza-300: #c6ccc2;
-  --color-cinza-400: #9aa39c;
-  --color-cinza-500: #737d76;
-  --color-cinza-600: #5e6a62;
-  --color-cinza-700: #454f49;
-  --color-cinza-800: #2e3631;
-  --color-cinza-900: #1d2420;
-  --color-cinza-950: #111613;
+  --color-papel: #fffdf6;
+  --color-tinta: #10303a;
+  --color-cinza-50: #faf8f1;
+  --color-cinza-100: #f2efe4;
+  --color-cinza-200: #e6e1cf;
+  --color-cinza-300: #d3ccb6;
+  --color-cinza-400: #a8a28e;
+  --color-cinza-500: #7d7868;
+  --color-cinza-600: #5f5b4e;
+  --color-cinza-700: #47443b;
+  --color-cinza-800: #33312a;
+  --color-cinza-900: #22211c;
+  --color-cinza-950: #14130f;
 
-  --color-sucesso-50: #e9f6ee;
-  --color-sucesso-700: #1f6b3f;
-  --color-aviso-50: #fdf3dc;
-  --color-aviso-700: #8a5a00;
-  --color-erro-50: #fdecea;
+  --color-sucesso-50: #e6f5ec;
+  --color-sucesso-700: #1d6b3c;
+  --color-aviso-50: #fff1d6;
+  --color-aviso-700: #8a5300;
+  --color-erro-50: #fdeceb;
   --color-erro-600: #c2362b;
   --color-erro-700: #a1281f;
-  --color-info-50: #e8f0fb;
+  --color-info-50: #e6f0fb;
   --color-info-700: #1f5aa6;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
 
-  --shadow-card: 0 1px 2px rgb(23 32 27 / 0.06), 0 1px 1px rgb(23 32 27 / 0.04);
-  --shadow-pop: 0 12px 32px -12px rgb(23 32 27 / 0.28);
+  --shadow-card: 0 1px 2px rgb(16 48 58 / 0.05), 0 2px 8px -4px rgb(16 48 58 / 0.08);
+  --shadow-pop: 0 16px 40px -14px rgb(16 48 58 / 0.32);
 
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -64,42 +65,41 @@
 /* N6: modo escuro. Redefine neutros, superfícies e fundos de estado;
    textos de cor viram tons claros para manter contraste AA. */
 .dark {
-  --color-superficie: #1a211d;
-  --color-papel: #111613;
-  --color-tinta: #e9ede7;
-  --color-cinza-50: #1f2722;
-  --color-cinza-100: #263029;
-  --color-cinza-200: #323d36;
-  --color-cinza-300: #46524a;
-  --color-cinza-400: #66726a;
-  --color-cinza-500: #8c968f;
-  --color-cinza-600: #a9b2ab;
-  --color-cinza-700: #c4cbc5;
-  --color-cinza-800: #dde2dd;
-  --color-cinza-900: #eef1ed;
-  --color-mata-50: #1d3328;
-  --color-mata-100: #24402f;
-  --color-mata-200: #2f5a43;
-  --color-mata-300: #3f7356;
-  --color-trigo-100: #3a2f0c;
-  --color-sucesso-50: #15301f;
+  --color-superficie: #13252b;
+  --color-papel: #0b181c;
+  --color-tinta: #eaf2f3;
+  --color-cinza-50: #172c33;
+  --color-cinza-100: #1d353d;
+  --color-cinza-200: #284550;
+  --color-cinza-300: #3a5a65;
+  --color-cinza-400: #5a7a85;
+  --color-cinza-500: #84a0a9;
+  --color-cinza-600: #a6bcc3;
+  --color-cinza-700: #c3d4d9;
+  --color-cinza-800: #dce7ea;
+  --color-cinza-900: #eef4f5;
+  --color-petroleo-50: #12333c;
+  --color-petroleo-100: #17404a;
+  --color-petroleo-200: #1f5563;
+  --color-petroleo-300: #2b6c7c;
+  --color-sol-100: #3a2f0c;
+  --color-sucesso-50: #12301f;
   --color-aviso-50: #33270b;
   --color-erro-50: #3a1714;
   --color-info-50: #15263d;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-pop: 0 12px 32px -12px rgb(0 0 0 / 0.7);
+  --shadow-pop: 0 16px 40px -14px rgb(0 0 0 / 0.7);
 }
-.dark .text-mata-700, .dark .hover\:text-mata-700:hover { color: #8fcfa3; }
-.dark .text-mata-800 { color: #b6d9bf; }
-.dark .text-trigo-900 { color: #f6e3a6; }
-.dark .text-trigo-700 { color: #f2c94c; }
+.dark .text-petroleo-700, .dark .hover\:text-petroleo-700:hover { color: #8fd3e0; }
+.dark .text-petroleo-800 { color: #b9e4ec; }
+.dark .text-sol-900 { color: #ffe08a; }
+.dark .text-sol-700 { color: #ffc93c; }
 .dark .text-sucesso-700 { color: #7fd39c; }
 .dark .text-aviso-700 { color: #f0c36a; }
 .dark .text-erro-700 { color: #f19a91; }
 .dark .text-info-700 { color: #9cc2f5; }
-.dark .data-\[state\=active\]\:text-mata-800[data-state=active] { color: #b6d9bf; }
-.dark .data-\[state\=active\]\:border-mata-700[data-state=active] { border-color: #8fcfa3; }
-.dark .bg-mata-700.text-white, .dark .bg-mata-700 { --tw-ring-color: #8fcfa3; }
+.dark .data-\[state\=active\]\:text-petroleo-800[data-state=active] { color: #b9e4ec; }
+.dark .data-\[state\=active\]\:border-petroleo-700[data-state=active] { border-color: #8fd3e0; }
 
 :root {
   --dur-fast: 120ms;
@@ -112,19 +112,19 @@ body {
   color: var(--color-tinta);
   font-family: var(--font-sans);
   font-size: 15px;
-  line-height: 1.55;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
-h1, h2, h3 { font-family: var(--font-serif); font-weight: 600; line-height: 1.15; text-wrap: balance; }
+h1, h2, h3 { font-family: var(--font-serif); font-weight: 800; line-height: 1.12; letter-spacing: -0.015em; text-wrap: balance; }
 
 :focus-visible {
-  outline: 2px solid var(--color-mata-600);
+  outline: 2px solid var(--color-petroleo-600);
   outline-offset: 2px;
   border-radius: 4px;
 }
-.dark :focus-visible { outline-color: #8fcfa3; }
+.dark :focus-visible { outline-color: #8fd3e0; }
 
-.num { font-family: var(--font-serif); font-variant-numeric: tabular-nums; }
+.num { font-family: var(--font-sans); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

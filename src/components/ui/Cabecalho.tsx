@@ -17,7 +17,7 @@ export function Cabecalho({ titulo, subtitulo, migalhas, acoes, extra }: { titul
             {migalhas.map((m, i) => (
               <li key={i} className="flex items-center gap-1">
                 {i > 0 && <ChevronRight className="size-3.5" aria-hidden />}
-                {m.para ? <Link to={m.para} params={m.params} className="hover:text-mata-700 hover:underline">{m.rotulo}</Link> : <span aria-current="page">{m.rotulo}</span>}
+                {m.para ? <Link to={m.para} params={m.params} className="hover:text-petroleo-700 hover:underline">{m.rotulo}</Link> : <span aria-current="page">{m.rotulo}</span>}
               </li>
             ))}
           </ol>

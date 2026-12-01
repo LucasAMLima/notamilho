@@ -28,7 +28,7 @@ export function Campo({ rotulo, dica, erro, obrigatorio, className, children }: 
 }
 
 const controle =
-  'w-full rounded-md border border-cinza-300 bg-superficie px-3 text-[16px] sm:text-[15px] text-tinta placeholder:text-cinza-600 transition-colors hover:border-cinza-400 focus-visible:border-mata-600 aria-[invalid=true]:border-erro-600 disabled:bg-cinza-50 disabled:text-cinza-500'
+  'w-full rounded-md border border-cinza-300 bg-superficie px-3 text-[16px] sm:text-[15px] text-tinta placeholder:text-cinza-600 transition-colors hover:border-cinza-400 focus-visible:border-petroleo-600 aria-[invalid=true]:border-erro-600 disabled:bg-cinza-50 disabled:text-cinza-500'
 
 export const Entrada = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Entrada({ className, ...p }, ref) {
   return <input ref={ref} className={cx(controle, 'h-11', className)} {...p} />
@@ -46,7 +46,7 @@ export function Caixa({ rotulo, descricao, className, ...p }: InputHTMLAttribute
   const id = useId()
   return (
     <div className={cx('flex items-start gap-3', className)}>
-      <input id={id} type="checkbox" className="mt-0.5 size-5 shrink-0 accent-mata-700 cursor-pointer" {...p} />
+      <input id={id} type="checkbox" className="mt-0.5 size-5 shrink-0 accent-petroleo-700 cursor-pointer" {...p} />
       <label htmlFor={id} className="text-[15px] leading-snug cursor-pointer">
         {rotulo}
         {descricao && <span className="block text-[13px] text-cinza-600">{descricao}</span>}

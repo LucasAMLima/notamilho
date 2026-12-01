@@ -18,7 +18,7 @@ export function EsqueletoLista({ linhas = 6 }: { linhas?: number }) {
 export function Vazio({ titulo, texto, acao, icone }: { titulo: string; texto?: ReactNode; acao?: ReactNode; icone?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
-      <span className="mb-1 grid size-12 place-items-center rounded-full bg-mata-50 text-mata-700">{icone ?? <Inbox className="size-6" aria-hidden />}</span>
+      <span className="mb-1 grid size-12 place-items-center rounded-full bg-petroleo-50 text-petroleo-700">{icone ?? <Inbox className="size-6" aria-hidden />}</span>
       <p className="font-serif text-lg font-semibold">{titulo}</p>
       {texto && <p className="max-w-md text-cinza-600">{texto}</p>}
       {acao && <div className="mt-3">{acao}</div>}

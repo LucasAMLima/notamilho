@@ -25,7 +25,7 @@ export function RubricaVer() {
       {r.descricao && <p className="-mt-2 mb-6 max-w-prose text-cinza-700">{r.descricao}</p>}
 
       <nav aria-label="Critérios desta rubrica" className="mb-5 flex flex-wrap gap-1.5">
-        {criterios.map((c, i) => <a key={c.id} href={`#crit-${c.id}`} className="rounded-full border border-cinza-300 bg-superficie px-3 py-1.5 text-[14px] hover:border-mata-400">{c.desempate ? 'D' : i + 1}. {c.nome}</a>)}
+        {criterios.map((c, i) => <a key={c.id} href={`#crit-${c.id}`} className="rounded-full border border-cinza-300 bg-superficie px-3 py-1.5 text-[14px] hover:border-petroleo-400">{c.desempate ? 'D' : i + 1}. {c.nome}</a>)}
       </nav>
 
       <ol className="grid gap-4">

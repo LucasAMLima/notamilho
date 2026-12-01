@@ -69,7 +69,7 @@ export function ProjetoDetalhe() {
             <Cartao className="p-5">
               <h2 className="mb-3 font-sans text-[15px] font-semibold">{p.tipo === 'github' ? 'Repositório' : 'Arquivo'}</h2>
               {p.tipo === 'github' ? (
-                <a href={p.linkProjeto} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 break-all font-medium text-mata-700 hover:underline">
+                <a href={p.linkProjeto} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 break-all font-medium text-petroleo-700 hover:underline">
                   {p.linkProjeto}<ExternalLink className="size-4 shrink-0" aria-hidden /><span className="sr-only">(abre em nova aba)</span>
                 </a>
               ) : (
