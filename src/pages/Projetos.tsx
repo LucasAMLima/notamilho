@@ -8,6 +8,7 @@ import { dataCurta, statusProjeto, subcategoriaCurta, subcategorias, tipos } fro
 import { useSessao } from '@/lib/sessao'
 import type { StatusProjeto, Subcategoria } from '@/lib/types'
 import { Botao, Cabecalho, CabecalhoOrdenavel, Cartao, Entrada, Erro, EsqueletoLista, Paginacao, Selecao, Selo, Vazio, classeBotao, useTitulo } from '@/components/ui'
+import { fmtPontos } from '@/lib/nota'
 
 export function Projetos() {
   useTitulo('Projetos')
@@ -74,7 +75,7 @@ export function Projetos() {
                     <td className="px-4 py-3 whitespace-nowrap">{tipos[p.tipo]} · {subcategoriaCurta[p.subcategoria]}</td>
                     <td className="px-4 py-3"><Selo tom={statusProjeto[p.status].tom}>{statusProjeto[p.status].rotulo}</Selo></td>
                     <td className="px-4 py-3 text-[13px] text-cinza-700 hidden xl:table-cell">Enviou: {p.submetidoPor}<br />Avaliou: {p.avaliadoPor}</td>
-                    <td className="num px-4 py-3 text-right text-[16px] font-semibold">{p.ultimaNota ?? <span className="text-cinza-400">—</span>}</td>
+                    <td className="num px-4 py-3 text-right text-[16px] font-semibold">{p.ultimaNota !== null ? fmtPontos(p.ultimaNota) : <span className="text-cinza-400">—</span>}</td>
                     <td className="px-4 py-3 whitespace-nowrap text-cinza-600">{dataCurta(p.criadoEm)}</td>
                   </tr>
                 ))}
@@ -89,7 +90,7 @@ export function Projetos() {
                       <span className="block text-[13px] text-cinza-600">{p.nomeEstudante} · {tipos[p.tipo]} {subcategoriaCurta[p.subcategoria]}</span>
                       <Selo className="mt-2" tom={statusProjeto[p.status].tom}>{statusProjeto[p.status].rotulo}</Selo>
                     </span>
-                    <span className="num shrink-0 text-xl font-semibold">{p.ultimaNota ?? <span className="text-cinza-400">—</span>}</span>
+                    <span className="num shrink-0 text-xl font-semibold">{p.ultimaNota !== null ? fmtPontos(p.ultimaNota) : <span className="text-cinza-400">—</span>}</span>
                   </Link>
                 </li>
               ))}

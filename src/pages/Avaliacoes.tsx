@@ -8,6 +8,7 @@ import { useFiltroUrl } from '@/lib/filtros'
 import { dataCurta, statusAvaliacao, subcategoriaCurta, subcategorias } from '@/lib/rotulos'
 import type { StatusAvaliacao, Subcategoria } from '@/lib/types'
 import { Botao, Cabecalho, CabecalhoOrdenavel, Cartao, Entrada, Erro, EsqueletoLista, Paginacao, Selecao, Selo, Vazio, useTitulo } from '@/components/ui'
+import { fmtPontos } from '@/lib/nota'
 
 export function Avaliacoes() {
   useTitulo('Avaliações')
@@ -89,7 +90,7 @@ export function Avaliacoes() {
                     <td className="px-4 py-3"><Selo tom={statusAvaliacao[a.status].tom}>{statusAvaliacao[a.status].rotulo}</Selo>{a.revisadoHumanamente && <div className="mt-1 text-[12px] text-sucesso-700">Revisada por pessoa</div>}</td>
                     <td className="hidden px-4 py-3 text-cinza-700 lg:table-cell">{a.rubricaNome}</td>
                     <td className="px-4 py-3 text-cinza-700">{a.avaliador}</td>
-                    <td className="num px-4 py-3 text-right text-[16px] font-semibold">{a.notaFinal ?? <span className="text-cinza-400">—</span>}</td>
+                    <td className="num px-4 py-3 text-right text-[16px] font-semibold">{a.notaFinal !== null ? fmtPontos(a.notaFinal) : <span className="text-cinza-400">—</span>}</td>
                     <td className="px-4 py-3 whitespace-nowrap text-cinza-600">{dataCurta(a.atualizadoEm)}</td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <Link to="/avaliacoes/$id/revisar" params={{ id: a.id }} className="font-medium text-petroleo-700 hover:underline">{a.status === 'em_avaliacao' ? 'Corrigir' : 'Revisar'}<span className="sr-only"> {a.projetoNome}</span></Link>
@@ -107,7 +108,7 @@ export function Avaliacoes() {
                       <span className="block text-[13px] text-cinza-600">{a.estudante} · {a.avaliador}</span>
                       <Selo className="mt-2" tom={statusAvaliacao[a.status].tom}>{statusAvaliacao[a.status].rotulo}</Selo>
                     </span>
-                    <span className="num shrink-0 text-xl font-semibold">{a.notaFinal ?? <span className="text-cinza-400">—</span>}</span>
+                    <span className="num shrink-0 text-xl font-semibold">{a.notaFinal !== null ? fmtPontos(a.notaFinal) : <span className="text-cinza-400">—</span>}</span>
                   </Link>
                 </li>
               ))}

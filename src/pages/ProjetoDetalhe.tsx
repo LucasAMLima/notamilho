@@ -8,6 +8,7 @@ import { useSessao } from '@/lib/sessao'
 import type { Sb3Evidencias } from '@/lib/types'
 import { Abas, Botao, Cabecalho, Cartao, Confirmar, Erro, EsqueletoLista, Selo, Vazio, classeBotao, useTitulo } from '@/components/ui'
 import { hrefSeguro } from '@/lib/seguranca'
+import { fmtPontos } from '@/lib/nota'
 
 export function ProjetoDetalhe() {
   const { id } = useParams({ strict: false }) as { id: string }
@@ -64,7 +65,7 @@ export function ProjetoDetalhe() {
                 {p.anoEscolar && <><dt className="text-cinza-600">Ano escolar</dt><dd>{p.anoEscolar}º ano</dd></>}
                 <dt className="text-cinza-600">Rubrica</dt><dd>{p.rubricaNome}</dd>
                 <dt className="text-cinza-600">Enviado por</dt><dd>{p.submetidoPor}, {dataCurta(p.criadoEm)}</dd>
-                <dt className="text-cinza-600">Última nota</dt><dd className="num font-semibold">{p.ultimaNota ?? '—'}</dd>
+                <dt className="text-cinza-600">Última nota</dt><dd className="num font-semibold">{p.ultimaNota !== null ? fmtPontos(p.ultimaNota) : '—'}</dd>
               </dl>
             </Cartao>
             <Cartao className="p-5">
@@ -99,7 +100,7 @@ export function ProjetoDetalhe() {
                   {av.resumo && <p className="mt-3 max-w-prose">{av.resumo}</p>}
                 </div>
                 <div className="flex items-center gap-4">
-                  <span className="num text-[34px] font-semibold">{av.notaFinal ?? <span className="text-cinza-400">—</span>}</span>
+                  <span className="num text-[34px] font-semibold">{av.notaFinal !== null ? fmtPontos(av.notaFinal) : <span className="text-cinza-400">—</span>}</span>
                   <Link to="/avaliacoes/$id/historico" params={{ id: av.id }} className={classeBotao('fantasma', 'sm')}>Histórico</Link>
                   <Link to="/avaliacoes/$id/revisar" params={{ id: av.id }} className={classeBotao(av.status === 'em_avaliacao' ? 'primario' : 'secundario', 'sm')}>{av.status === 'em_avaliacao' ? 'Corrigir' : 'Revisar'}</Link>
                 </div>

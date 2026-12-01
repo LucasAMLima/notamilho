@@ -26,7 +26,7 @@ VITE_HASH=1 npx vite build --base ./
 | Visualizador | fernanda@exemplo.org | agrinho123 |
 | Primeiro acesso (troca obrigatória) | nova@exemplo.org | temporaria1 |
 
-Os dados ficam no `localStorage` do navegador. Para voltar ao estado inicial, apague a chave `notamilho:db:v2`.
+Os dados ficam no `localStorage` do navegador. Para voltar ao estado inicial, apague a chave `notamilho:db:v3`.
 
 ## Stack
 React 19 + TypeScript + Vite, TanStack Router (rotas com code splitting) e TanStack Query, Tailwind CSS 4, Radix (dialog e tabs), lucide-react, sonner (toasts), fflate (leitura do .sb3).

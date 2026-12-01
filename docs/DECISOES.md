@@ -33,3 +33,4 @@
 | 30/11/2026 | Rascunho (N4) fica no navegador por avaliação e some ao salvar | Não depende de backend | — |
 | 30/11/2026 | Modo escuro (N6) redefine variáveis de cor; contraste AA verificado com axe nas telas principais | Acessibilidade | — |
 | 01/12/2026 | Direção visual trocada para C (Colheita): azul-petróleo #0f4c5c, amarelo-sol #ffc93c, Plus Jakarta Sans, cantos 8/12/18 px | "vamos usar o C. Colheita" | Lucas |
+| 01/12/2026 | Nota máxima de um projeto = 100 (critérios + desempate). Desempate segue de 0 a 10; os outros 90 pontos são divididos igualmente entre os critérios, em passos de meio ponto (resto vai para os primeiros). Scratch: 6 × 15 (níveis 3/9/12/15). Front-end: 4 × 22,5 (níveis 4,5/13,5/18/22,5). Salvar rubrica acima de 100 é bloqueado; editor ganhou "Distribuir igualmente" | Antes o máximo passava de 100 (Scratch 160, Front-end 110) | Lucas |
