@@ -12,7 +12,7 @@
  * Nenhuma chamada aponta para o backend do site original.
  */
 import { gerarSeed } from '@/content/seed'
-import { calcularNota } from './nota'
+import { DESEMPATE_MAXIMO, NOTA_MAXIMA, calcularNota, fmtPontos, maximoDaRubrica, maximosIguais, niveisPadrao } from './nota'
 import { analisarSb3 } from './sb3'
 import { celulaCsv, linkGithubValido, problemaNaSenha, tentativasLogin, textoLimpo } from './seguranca'
 import type {
@@ -20,7 +20,7 @@ import type {
   StatusAvaliacao, StatusProjeto, Subcategoria, Usuario,
 } from './types'
 
-const CHAVE = 'notamilho:db:v2'
+const CHAVE = 'notamilho:db:v3'
 const CHAVE_SESSAO = 'notamilho:sessao'
 type DB = ReturnType<typeof gerarSeed> & { senhas: Record<string, string> }
 
@@ -395,11 +395,11 @@ export async function exportarCsv(f: FiltroAvaliacoes) {
       ...crits.map((c) => {
         const n = a.notas.find((x) => x.criterioId === c.id)
         if (!n) return ''
-        if (c.desempate) return n.notaLivre ?? ''
+        if (c.desempate) return n.notaLivre === null ? '' : fmtPontos(n.notaLivre)
         if (n.zerado) return 0
         return c.niveis.find((l) => l.id === n.nivelId)?.nivel ?? ''
       }),
-      a.notaFinal ?? '', a.status,
+      a.notaFinal === null ? '' : fmtPontos(a.notaFinal), a.status,
     ].map(esc).join(';')
   })
   return '﻿' + [cab.map(esc).join(';'), ...linhas].join('\n')
@@ -449,7 +449,7 @@ export interface RevisaoEntrada {
 /**
  * Validação "de servidor" das notas: cada nota precisa apontar para um
  * critério, nível e itens da própria rubrica; nota livre só no desempate,
- * de 0 a 10. Impede gravar pontos que a rubrica não permite.
+ * de 0 a DESEMPATE_MAXIMO. Impede gravar pontos que a rubrica não permite.
  */
 function validarNotas(r: Rubrica, notas: NotaCriterio[]): NotaCriterio[] {
   if (!Array.isArray(notas) || notas.length > r.criterios.length) throw new ErroApi('Notas inválidas.')
@@ -463,7 +463,7 @@ function validarNotas(r: Rubrica, notas: NotaCriterio[]): NotaCriterio[] {
     let notaLivre: number | null = null
     if (c.desempate && n.notaLivre !== null && n.notaLivre !== undefined) {
       notaLivre = Number(n.notaLivre)
-      if (!Number.isFinite(notaLivre) || notaLivre < 0 || notaLivre > 10) throw new ErroApi('A nota de desempate vai de 0 a 10.')
+      if (!Number.isFinite(notaLivre) || notaLivre < 0 || notaLivre > DESEMPATE_MAXIMO) throw new ErroApi(`A nota de desempate vai de 0 a ${DESEMPATE_MAXIMO}.`)
     }
     return {
       criterioId: c.id, nivelId: c.desempate ? null : nivel?.id ?? null, itensMarcados: [...new Set(itens)],
@@ -567,8 +567,10 @@ export async function salvarRubrica(r: Rubrica) {
   if (r.criterios.length > 50) throw new ErroApi('Uma rubrica pode ter no máximo 50 critérios.')
   for (const c of r.criterios) {
     if (!Number.isFinite(c.peso) || c.peso < 0 || c.peso > 100) throw new ErroApi(`Peso inválido em "${c.nome}".`)
-    if (c.niveis.some((l) => !Number.isFinite(l.pontos) || l.pontos < 0 || l.pontos > 1000)) throw new ErroApi(`Pontos inválidos em "${c.nome}".`)
+    if (c.niveis.some((l) => !Number.isFinite(l.pontos) || l.pontos < 0 || l.pontos > NOTA_MAXIMA)) throw new ErroApi(`Pontos inválidos em "${c.nome}".`)
   }
+  const maximo = maximoDaRubrica(r)
+  if (maximo > NOTA_MAXIMA) throw new ErroApi(`A nota máxima da rubrica soma ${fmtPontos(maximo)} pontos e não pode passar de ${NOTA_MAXIMA}. Use "Distribuir igualmente" ou reduza os pontos dos níveis.`)
   const i = db.rubricas.findIndex((x) => x.id === r.id)
   if (i >= 0) db.rubricas[i] = clone(r)
   else db.rubricas.push(clone(r))
@@ -599,12 +601,13 @@ export async function importarRubricaComIA(entrada: { texto?: string; arquivo?: 
   const linhas = texto.split('\n').map((l) => l.trim()).filter((l) => /^(-|\*|\d+[.)])\s*/.test(l)).slice(0, 12)
   if (!linhas.length) throw new ErroApi('Não encontrei critérios no texto. Use uma linha por critério, começando com "-" ou número.')
   const r = rubricaVazia(texto.split('\n').find((l) => l.trim())?.trim().slice(0, 80) || 'Rubrica importada')
+  const maximos = maximosIguais(linhas.length, 0)
   r.criterios = linhas.map((l, i) => {
     const id = novoId('c')
     return {
       id, nome: l.replace(/^(-|\*|\d+[.)])\s*/, '').slice(0, 120), foco: '', peso: 1, ordem: i + 1, desempate: false,
       permiteZerar: false, condicaoZerar: '',
-      niveis: [5, 15, 20, 25].map((pontos, k) => ({ id: `${id}-n${k}`, nivel: k, pontos, descricao: ['Inicial', 'Básico', 'Bom', 'Pleno'][k], regra: '', itens: [] })),
+      niveis: niveisPadrao(maximos[i]).map((pontos, k) => ({ id: `${id}-n${k}`, nivel: k, pontos, descricao: ['Inicial', 'Básico', 'Bom', 'Pleno'][k], regra: '', itens: [] })),
     }
   })
   return r

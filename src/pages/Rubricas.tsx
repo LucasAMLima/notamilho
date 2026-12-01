@@ -4,6 +4,7 @@ import { Plus, ScrollText } from 'lucide-react'
 import * as api from '@/lib/api'
 import { useSessao } from '@/lib/sessao'
 import { Cabecalho, Cartao, Erro, Esqueleto, Selo, Vazio, classeBotao, useTitulo } from '@/components/ui'
+import { fmtPontos, maximoDaRubrica } from '@/lib/nota'
 
 export function Rubricas() {
   useTitulo('Rubricas')
@@ -19,8 +20,7 @@ export function Rubricas() {
         : (
           <ul className="grid gap-4 md:grid-cols-2">
             {q.data.map((r) => {
-              const regulares = r.criterios.filter((c) => !c.desempate)
-              const max = regulares.reduce((a, c) => a + Math.max(0, ...c.niveis.map((l) => l.pontos)), 0)
+              const max = fmtPontos(maximoDaRubrica(r))
               return (
                 <li key={r.id}>
                   <Cartao className="flex h-full flex-col p-5">

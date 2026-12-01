@@ -4,7 +4,7 @@ import { AlertTriangle, Check, ChevronLeft, ChevronRight, ExternalLink, History,
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import * as api from '@/lib/api'
-import { calcularNota, criterioCompleto, obrigatoriosFaltando, pontosDoCriterio, sugerirNivel } from '@/lib/nota'
+import { DESEMPATE_MAXIMO, calcularNota, criterioCompleto, fmtPontos, obrigatoriosFaltando, pontosDoCriterio, sugerirNivel } from '@/lib/nota'
 import { dataHora, statusProjeto, subcategorias, tipos } from '@/lib/rotulos'
 import { useSessao } from '@/lib/sessao'
 import type { Criterio, NotaCriterio, Projeto } from '@/lib/types'
@@ -229,8 +229,8 @@ function Editor({ dados }: { dados: Awaited<ReturnType<typeof api.obterAvaliacao
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <div aria-live="polite">
             <p className="flex items-baseline gap-2">
-              <span className="num text-[28px] font-semibold leading-none">{nota.total}</span>
-              <span className="text-[13px] text-cinza-600">= <span className="num">{nota.criterios}</span> dos critérios (máx. <span className="num">{nota.maximo}</span>) + <span className="num">{nota.desempate}</span> de desempate</span>
+              <span className="num text-[28px] font-semibold leading-none">{fmtPontos(nota.total)}</span>
+              <span className="text-[13px] text-cinza-600">de <span className="num">{fmtPontos(nota.maximoTotal)}</span> = <span className="num">{fmtPontos(nota.criterios)}</span> dos critérios (máx. <span className="num">{fmtPontos(nota.maximo)}</span>) + <span className="num">{fmtPontos(nota.desempate)}</span> de desempate</span>
             </p>
             <p className="text-[13px] text-cinza-600">{nota.pendentes ? `${nota.pendentes} pendentes` : 'Todos os critérios preenchidos'} · ao salvar: {statusProjeto[situacao].rotulo.toLowerCase()}{sujo && ' · alterações não salvas (rascunho guardado)'}</p>
           </div>
@@ -289,14 +289,14 @@ function PainelCriterio({ c, n, ro, aoMudar, posicao }: { c: Criterio; n: NotaCr
           <h2 className="text-[22px]">{c.nome}</h2>
           {c.foco && <p className="mt-1 text-cinza-700">{c.foco}</p>}
         </div>
-        <p className="shrink-0 text-right"><span className="num block text-[26px] font-semibold leading-none">{pontosDoCriterio(c, n)}</span><span className="text-[12px] text-cinza-600">pontos</span></p>
+        <p className="shrink-0 text-right"><span className="num block text-[26px] font-semibold leading-none">{fmtPontos(pontosDoCriterio(c, n))}</span><span className="text-[12px] text-cinza-600">pontos</span></p>
       </div>
 
       {c.desempate ? (
         <div className="mt-5 max-w-xs">
-          <Campo rotulo="Nota livre de desempate" dica="De 0 a 10. Entra no total salvo, separada dos critérios.">
-            {(p) => <Entrada {...p} type="number" inputMode="decimal" min={0} max={10} step={0.5} disabled={ro} value={n.notaLivre ?? ''}
-              onChange={(e) => aoMudar({ notaLivre: e.target.value === '' ? null : Math.min(10, Math.max(0, Number(e.target.value))) })} />}
+          <Campo rotulo="Nota livre de desempate" dica={`De 0 a ${DESEMPATE_MAXIMO}. Entra no total salvo, separada dos critérios.`}>
+            {(p) => <Entrada {...p} type="number" inputMode="decimal" min={0} max={DESEMPATE_MAXIMO} step={0.5} disabled={ro} value={n.notaLivre ?? ''}
+              onChange={(e) => aoMudar({ notaLivre: e.target.value === '' ? null : Math.min(DESEMPATE_MAXIMO, Math.max(0, Number(e.target.value))) })} />}
           </Campo>
         </div>
       ) : (
@@ -315,7 +315,7 @@ function PainelCriterio({ c, n, ro, aoMudar, posicao }: { c: Criterio; n: NotaCr
                 <div className="grid gap-3 rounded-md bg-cinza-50 p-4">
                   {niveis.filter((l) => l.itens.length).map((l) => (
                     <div key={l.id}>
-                      <p className="mb-1.5 text-[13px] font-semibold text-cinza-700">{l.descricao} · <span className="num">{l.pontos}</span> pts{l.regra && <span className="font-normal"> · {l.regra}</span>}</p>
+                      <p className="mb-1.5 text-[13px] font-semibold text-cinza-700">{l.descricao} · <span className="num">{fmtPontos(l.pontos)}</span> pts{l.regra && <span className="font-normal"> · {l.regra}</span>}</p>
                       <div className="grid gap-1.5">
                         {l.itens.map((it) => (
                           <Caixa key={it.id} rotulo={<>{it.texto}{it.obrigatorio && <Selo tom="destaque" ponto={false} className="ml-2 align-middle">obrigatório</Selo>}</>}
@@ -330,7 +330,7 @@ function PainelCriterio({ c, n, ro, aoMudar, posicao }: { c: Criterio; n: NotaCr
               {nivelSugerido && (
                 <div className={cx('mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md px-4 py-2.5 text-[14px]', sugestao === n.nivelId ? 'bg-sucesso-50 text-sucesso-700' : 'bg-sol-100 text-sol-900')}>
                   <span className="flex items-center gap-2"><Lightbulb className="size-4" aria-hidden />
-                    {sugestao === n.nivelId ? <>O nível escolhido bate com os itens marcados.</> : <>Pelos itens marcados, a regra indica <strong>{nivelSugerido.descricao} ({nivelSugerido.pontos} pts)</strong>.</>}
+                    {sugestao === n.nivelId ? <>O nível escolhido bate com os itens marcados.</> : <>Pelos itens marcados, a regra indica <strong>{nivelSugerido.descricao} ({fmtPontos(nivelSugerido.pontos)} pts)</strong>.</>}
                   </span>
                   {sugestao !== n.nivelId && !ro && <Botao variante="secundario" tamanho="sm" onClick={() => aoMudar({ nivelId: sugestao })} aria-keyshortcuts="S">Usar sugestão</Botao>}
                 </div>
@@ -343,7 +343,7 @@ function PainelCriterio({ c, n, ro, aoMudar, posicao }: { c: Criterio; n: NotaCr
                     <label key={l.id} className={cx('relative flex cursor-pointer flex-col rounded-md border p-3 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-petroleo-600',
                       n.nivelId === l.id ? 'border-petroleo-700 bg-petroleo-50 ring-1 ring-petroleo-700' : 'border-cinza-300 hover:border-cinza-400')}>
                       <input type="radio" name={`nivel-${c.id}`} className="sr-only" checked={n.nivelId === l.id} onChange={() => aoMudar({ nivelId: l.id })} aria-keyshortcuts={String(i + 1)} />
-                      <span className="num text-[22px] font-semibold leading-none">{l.pontos}</span>
+                      <span className="num text-[22px] font-semibold leading-none">{fmtPontos(l.pontos)}</span>
                       <span className="mt-1 text-[14px] font-medium">{l.descricao}</span>
                       <span className="text-[12px] text-cinza-600">Nível {l.nivel} · tecla {i + 1}</span>
                       {sugestao === l.id && <span className="absolute right-2 top-2 text-sol-700" title="Sugerido"><Lightbulb className="size-4" aria-hidden /><span className="sr-only">(sugerido)</span></span>}

@@ -4,6 +4,7 @@ import { Pencil } from 'lucide-react'
 import * as api from '@/lib/api'
 import { useSessao } from '@/lib/sessao'
 import { Cabecalho, Cartao, Erro, EsqueletoLista, Selo, classeBotao, useTitulo } from '@/components/ui'
+import { fmtPontos, maximoDaRubrica } from '@/lib/nota'
 
 /** E3: a rubrica abre em modo leitura; editar é uma ação separada. */
 export function RubricaVer() {
@@ -15,12 +16,12 @@ export function RubricaVer() {
   if (q.isError) return <Erro erro={q.error} tentarDeNovo={() => q.refetch()} />
   const r = q.data
   const criterios = [...r.criterios].sort((a, b) => Number(a.desempate) - Number(b.desempate) || a.ordem - b.ordem)
-  const max = criterios.filter((c) => !c.desempate).reduce((a, c) => a + Math.max(0, ...c.niveis.map((l) => l.pontos)), 0)
+  const max = maximoDaRubrica(r)
 
   return (
     <>
       <Cabecalho titulo={r.nome} migalhas={[{ rotulo: 'Rubricas', para: '/rubricas' }, { rotulo: r.nome }]}
-        subtitulo={<span className="flex flex-wrap items-center gap-2"><Selo tom={r.ativa ? 'sucesso' : 'neutro'}>{r.ativa ? 'Ativa' : 'Inativa'}</Selo>Versão {r.versao} · {criterios.length} critérios · máximo de <span className="num">{max}</span> pontos mais desempate</span>}
+        subtitulo={<span className="flex flex-wrap items-center gap-2"><Selo tom={r.ativa ? 'sucesso' : 'neutro'}>{r.ativa ? 'Ativa' : 'Inativa'}</Selo>Versão {r.versao} · {criterios.length} critérios · nota máxima de <span className="num">{fmtPontos(max)}</span> pontos (desempate incluído)</span>}
         acoes={pode('admin') && <Link to="/rubricas/$id/editar" params={{ id }} className={classeBotao('primario')}><Pencil className="size-4" aria-hidden />Editar rubrica</Link>} />
       {r.descricao && <p className="-mt-2 mb-6 max-w-prose text-cinza-700">{r.descricao}</p>}
 
@@ -48,7 +49,7 @@ export function RubricaVer() {
                   <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                     {[...c.niveis].sort((a, b) => a.pontos - b.pontos).map((l) => (
                       <div key={l.id} className="rounded-md border border-cinza-200 p-3">
-                        <p className="flex items-baseline justify-between gap-2"><span className="font-semibold">{l.descricao}</span><span className="num text-[20px] font-semibold">{l.pontos}</span></p>
+                        <p className="flex items-baseline justify-between gap-2"><span className="font-semibold">{l.descricao}</span><span className="num text-[20px] font-semibold">{fmtPontos(l.pontos)}</span></p>
                         {l.regra && <p className="mt-1 text-[13px] text-cinza-600">{l.regra}</p>}
                         {l.itens.length > 0 && (
                           <ul className="mt-2 list-disc space-y-1 pl-5 text-[14px]">

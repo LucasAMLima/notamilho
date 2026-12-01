@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import * as api from '@/lib/api'
+import { NOTA_MAXIMA, fmtPontos, maximoDaRubrica, maximosIguais, niveisPadrao, redistribuirIgualmente } from '@/lib/nota'
 import { useSessao } from '@/lib/sessao'
 import type { Criterio, Rubrica } from '@/lib/types'
 import { AreaTexto, Botao, Caixa, Cabecalho, Campo, Cartao, Confirmar, Dialogo, Entrada, Erro, EsqueletoLista, Selo, cx, useTitulo } from '@/components/ui'
@@ -31,6 +32,7 @@ function Editor({ inicial }: { inicial: Rubrica }) {
   const mudarC = (cid: string, p: Partial<Criterio>) => mudar((x) => ({ ...x, criterios: x.criterios.map((c) => (c.id === cid ? { ...c, ...p } : c)) }))
   const ordenados = [...r.criterios].sort((a, b) => a.ordem - b.ordem)
   const c = r.criterios.find((x) => x.id === sel)
+  const maximo = maximoDaRubrica(r)
 
   const salvar = useMutation({
     mutationFn: () => {
@@ -52,9 +54,12 @@ function Editor({ inicial }: { inicial: Rubrica }) {
   }
   function novoCriterio() {
     const id = uid()
+    // Começa com a parte igual que caberia a ele; "Distribuir igualmente" acerta os demais.
+    const regulares = r.criterios.filter((k) => !k.desempate).length + 1
+    const parte = maximosIguais(regulares, r.criterios.filter((k) => k.desempate).length).at(-1) ?? 0
     mudar((x) => ({ ...x, criterios: [...x.criterios, {
       id, nome: 'Novo critério', foco: '', peso: 1, ordem: Math.max(0, ...x.criterios.map((k) => k.ordem)) + 1, desempate: false, permiteZerar: false, condicaoZerar: '',
-      niveis: [5, 15, 20, 25].map((pontos, k) => ({ id: `${id}-n${k}`, nivel: k, pontos, descricao: ['Inicial', 'Básico', 'Bom', 'Pleno'][k], regra: '', itens: [] })),
+      niveis: niveisPadrao(parte).map((pontos, k) => ({ id: `${id}-n${k}`, nivel: k, pontos, descricao: ['Inicial', 'Básico', 'Bom', 'Pleno'][k], regra: '', itens: [] })),
     }] }))
     setSel(id)
   }
@@ -84,6 +89,13 @@ function Editor({ inicial }: { inicial: Rubrica }) {
             <div className="flex items-center justify-between border-b border-cinza-200 px-4 py-3">
               <h2 className="font-sans text-[15px] font-semibold">Critérios</h2>
               {!ro && <Botao variante="fantasma" tamanho="sm" onClick={novoCriterio}><Plus className="size-4" aria-hidden />Adicionar</Botao>}
+            </div>
+            <div aria-live="polite" className={cx('grid gap-2 border-b border-cinza-200 px-4 py-3 text-[14px]', maximo > NOTA_MAXIMA ? 'bg-erro-50 text-erro-700' : maximo < NOTA_MAXIMA ? 'bg-aviso-50 text-aviso-700' : 'text-cinza-700')}>
+              <p>Nota máxima: <strong className="num">{fmtPontos(maximo)}</strong> de <span className="num">{NOTA_MAXIMA}</span>
+                {maximo > NOTA_MAXIMA ? ' · passa do limite, não dá para salvar' : maximo < NOTA_MAXIMA ? ' · abaixo de 100' : ''}</p>
+              {!ro && maximo !== NOTA_MAXIMA && r.criterios.some((k) => !k.desempate) && (
+                <Botao variante="secundario" tamanho="sm" className="justify-self-start" onClick={() => mudar((x) => ({ ...x, criterios: redistribuirIgualmente(x.criterios) }))}>Distribuir igualmente</Botao>
+              )}
             </div>
             <ul className="p-2">
               {ordenados.map((k, i) => (
@@ -129,7 +141,7 @@ function PainelCriterio({ c, ro, mudar, excluir }: { c: Criterio; ro: boolean; m
         <Campo rotulo="Foco do critério" className="sm:col-span-2">{(p) => <AreaTexto {...p} rows={2} value={c.foco} onChange={(e) => mudar({ foco: e.target.value })} />}</Campo>
       </div>
       <div className="grid gap-3 rounded-md bg-cinza-50 p-4">
-        <Caixa rotulo="Critério de desempate" descricao="Recebe nota livre e fica fora da soma dos critérios." checked={c.desempate} onChange={(e) => mudar({ desempate: e.target.checked })} />
+        <Caixa rotulo="Critério de desempate" descricao="Recebe nota livre de 0 a 10, separada dos critérios, e entra no total de 100." checked={c.desempate} onChange={(e) => mudar({ desempate: e.target.checked })} />
         <Caixa rotulo="Permite zerar" checked={c.permiteZerar} onChange={(e) => mudar({ permiteZerar: e.target.checked })} />
         {c.permiteZerar && <Campo rotulo="Condição para zerar">{(p) => <Entrada {...p} value={c.condicaoZerar} onChange={(e) => mudar({ condicaoZerar: e.target.value })} />}</Campo>}
       </div>
@@ -146,7 +158,7 @@ function PainelCriterio({ c, ro, mudar, excluir }: { c: Criterio; ro: boolean; m
               <li key={l.id} className="rounded-md border border-cinza-200 p-4">
                 <div className="grid gap-3 sm:grid-cols-[80px_100px_minmax(0,1fr)_auto] sm:items-end">
                   <Campo rotulo="Nível">{(p) => <Entrada {...p} type="number" min={0} value={l.nivel} onChange={(e) => mudarNivel(l.id, { nivel: Number(e.target.value) })} />}</Campo>
-                  <Campo rotulo="Pontos">{(p) => <Entrada {...p} type="number" min={0} value={l.pontos} onChange={(e) => mudarNivel(l.id, { pontos: Number(e.target.value) })} />}</Campo>
+                  <Campo rotulo="Pontos">{(p) => <Entrada {...p} type="number" min={0} max={NOTA_MAXIMA} step={0.5} value={l.pontos} onChange={(e) => mudarNivel(l.id, { pontos: Number(e.target.value) })} />}</Campo>
                   <Campo rotulo="Nome do nível">{(p) => <Entrada {...p} value={l.descricao} onChange={(e) => mudarNivel(l.id, { descricao: e.target.value })} />}</Campo>
                   {!ro && <Botao variante="fantasma" className="text-erro-700 hover:bg-erro-50" aria-label={`Excluir nível ${l.descricao}`} onClick={() => mudar({ niveis: c.niveis.filter((x) => x.id !== l.id) })}><Trash2 className="size-4" aria-hidden /></Botao>}
                 </div>

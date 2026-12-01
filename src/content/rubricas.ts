@@ -1,3 +1,4 @@
+import { maximosIguais, niveisPadrao } from '@/lib/nota'
 import type { Criterio, Rubrica } from '@/lib/types'
 
 /**
@@ -7,13 +8,18 @@ import type { Criterio, Rubrica } from '@/lib/types'
 type CritDef = [nome: string, foco: string, itens: string[][], zerar?: string]
 
 const NIVEIS = [
-  { pontos: 5, descricao: 'Inicial', regra: 'Não atende os itens do nível Básico' },
-  { pontos: 15, descricao: 'Básico', regra: 'Atende no mínimo 1 dos itens' },
-  { pontos: 20, descricao: 'Bom', regra: 'Atende no mínimo 2 dos itens' },
-  { pontos: 25, descricao: 'Pleno', regra: 'Atende todos os itens, incluindo os obrigatórios' },
+  { descricao: 'Inicial', regra: 'Não atende os itens do nível Básico' },
+  { descricao: 'Básico', regra: 'Atende no mínimo 1 dos itens' },
+  { descricao: 'Bom', regra: 'Atende no mínimo 2 dos itens' },
+  { descricao: 'Pleno', regra: 'Atende todos os itens, incluindo os obrigatórios' },
 ]
 
+/**
+ * Nota máxima de 100: o desempate vale até 10 e os outros 90 pontos são
+ * divididos igualmente entre os critérios (ver maximosIguais em lib/nota.ts).
+ */
 function montar(prefixo: string, defs: CritDef[], desempate: [string, string]): Criterio[] {
+  const maximos = maximosIguais(defs.length)
   const lista: Criterio[] = defs.map(([nome, foco, itens, zerar], i) => ({
     id: `${prefixo}-c${i + 1}`,
     nome,
@@ -26,7 +32,7 @@ function montar(prefixo: string, defs: CritDef[], desempate: [string, string]): 
     niveis: NIVEIS.map((n, k) => ({
       id: `${prefixo}-c${i + 1}-n${k}`,
       nivel: k,
-      pontos: n.pontos,
+      pontos: niveisPadrao(maximos[i])[k],
       descricao: n.descricao,
       regra: n.regra,
       itens: (itens[k] ?? []).map((t, j) => ({
