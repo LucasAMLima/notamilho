@@ -14,6 +14,7 @@
 import { gerarSeed } from '@/content/seed'
 import { calcularNota } from './nota'
 import { analisarSb3 } from './sb3'
+import { celulaCsv, linkGithubValido, problemaNaSenha, tentativasLogin, textoLimpo } from './seguranca'
 import type {
   Avaliacao, NotaCriterio, Pagina, Perfil, Projeto, RegistroHistorico, Rubrica,
   StatusAvaliacao, StatusProjeto, Subcategoria, Usuario,
@@ -64,25 +65,39 @@ export function usuarioDaSessao(): Usuario | null {
 function exigirUsuario(...perfis: Perfil[]): Usuario {
   const u = usuarioDaSessao()
   if (!u) throw new ErroApi('Sua sessão expirou. Entre de novo.')
+  // Senha temporária: nada além da troca de senha até ela ser trocada.
+  if (u.trocarSenha) throw new ErroApi('Crie sua nova senha antes de continuar.')
   if (perfis.length && !perfis.includes(u.perfil)) throw new ErroApi('Seu perfil não permite esta ação.')
   return u
 }
 
 export async function entrar(email: string, senha: string) {
   await espera(400)
-  const u = db.usuarios.find((x) => x.email.toLowerCase() === email.trim().toLowerCase())
-  if (!u || db.senhas[u.id] !== senha) throw new ErroApi('E-mail ou senha incorretos.')
+  const chave = email.trim().toLowerCase()
+  const espere = tentativasLogin.bloqueadoPor(chave)
+  if (espere) throw new ErroApi(`Muitas tentativas. Tente de novo em ${espere} segundos.`)
+  const u = db.usuarios.find((x) => x.email.toLowerCase() === chave)
+  // Mesma mensagem para e-mail inexistente e senha errada: não revela quem tem conta.
+  if (!u || db.senhas[u.id] !== senha) { tentativasLogin.falhou(chave); throw new ErroApi('E-mail ou senha incorretos.') }
+  tentativasLogin.sucesso(chave)
   ls.set(CHAVE_SESSAO, u.id)
   return clone(u)
 }
 export async function sair() {
   await espera(100)
   ls.del(CHAVE_SESSAO)
+  // Computador compartilhado: não deixa rascunhos de revisão para a próxima pessoa.
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('notamilho:rascunho:')) localStorage.removeItem(k)
+  } catch { /* sem storage */ }
 }
 export async function trocarSenha(nova: string) {
-  const u = exigirUsuario()
+  const u = usuarioDaSessao()
+  if (!u) throw new ErroApi('Sua sessão expirou. Entre de novo.')
   await espera()
-  if (nova.length < 6) throw new ErroApi('A senha precisa ter pelo menos 6 caracteres.')
+  const problema = problemaNaSenha(nova, u.email)
+  if (problema) throw new ErroApi(problema)
+  if (db.senhas[u.id] === nova) throw new ErroApi('A nova senha precisa ser diferente da atual.')
   db.senhas[u.id] = nova
   db.usuarios.find((x) => x.id === u.id)!.trocarSenha = false
   persistir()
@@ -187,23 +202,59 @@ function duplicado(nomeProjeto: string, nomeEstudante: string, excetoId?: string
   return db.projetos.some((p) => p.id !== excetoId && normal(p.nomeProjeto.trim()) === normal(nomeProjeto.trim()) && normal(p.nomeEstudante.trim()) === normal(nomeEstudante.trim()))
 }
 
-export async function salvarProjeto(entrada: ProjetoEntrada, arquivo: File | null, id?: string, onProgresso?: (pct: number) => void) {
+const STATUS: StatusProjeto[] = ['pendente', 'em_avaliacao', 'aguardando_revisao', 'revisado', 'rejeitado']
+const SUBCATEGORIAS: Subcategoria[] = ['scratch_6_7', 'scratch_8_9', 'frontend']
+
+/**
+ * Validação "de servidor" do projeto: escolhe campo a campo (nada de gravar o
+ * objeto recebido inteiro, que permitiria injetar criadoPor, id etc.),
+ * confere tipos, tamanhos, listas fechadas e o link.
+ */
+function validarProjeto(e: ProjetoEntrada): ProjetoEntrada {
+  const tipo = e.tipo === 'github' ? 'github' : e.tipo === 'scratch' ? 'scratch' : null
+  if (!tipo) throw new ErroApi('Tipo de projeto inválido.')
+  const v: ProjetoEntrada = {
+    nomeProjeto: textoLimpo(e.nomeProjeto, 150),
+    nomeEstudante: textoLimpo(e.nomeEstudante, 150),
+    nre: textoLimpo(e.nre, 80),
+    tipo,
+    linkProjeto: tipo === 'github' ? textoLimpo(e.linkProjeto, 300) : '',
+    anoEscolar: tipo === 'scratch' ? Number(e.anoEscolar) : null,
+    subcategoria: e.subcategoria,
+    status: e.status,
+    rubricaId: String(e.rubricaId ?? ''),
+  }
+  if (!v.nomeProjeto || !v.nomeEstudante) throw new ErroApi('Preencha o nome do projeto e do estudante.')
+  if (tipo === 'github' && !linkGithubValido(v.linkProjeto)) throw new ErroApi('Use o endereço do repositório, como https://github.com/usuario/projeto')
+  if (tipo === 'scratch' && !(Number.isInteger(v.anoEscolar) && v.anoEscolar! >= 1 && v.anoEscolar! <= 12)) throw new ErroApi('Ano escolar inválido.')
+  if (!SUBCATEGORIAS.includes(v.subcategoria)) throw new ErroApi('Subcategoria inválida.')
+  if (!STATUS.includes(v.status)) throw new ErroApi('Status inválido.')
+  if (!db.rubricas.some((r) => r.id === v.rubricaId)) throw new ErroApi('Escolha uma rubrica válida.')
+  return v
+}
+
+export async function salvarProjeto(dados: ProjetoEntrada, arquivo: File | null, id?: string, onProgresso?: (pct: number) => void) {
   const u = exigirUsuario('admin', 'avaliador')
+  const entrada = validarProjeto(dados)
   if (duplicado(entrada.nomeProjeto, entrada.nomeEstudante, id)) throw new ErroApi(`Já existe o projeto "${entrada.nomeProjeto}" de ${entrada.nomeEstudante}. Projetos com o mesmo nome precisam ser de estudantes diferentes.`)
   if (arquivo) {
     if (!arquivo.name.toLowerCase().endsWith('.sb3')) throw new ErroApi('Envie um arquivo .sb3.')
     if (arquivo.size > 100 * 1024 * 1024) throw new ErroApi('O arquivo passa de 100 MB.')
+    if (arquivo.size < 22) throw new ErroApi('O arquivo .sb3 está vazio ou corrompido.')
     // TODO(backend): enviar ao storage. Aqui só simulamos o progresso.
     for (let pct = 10; pct <= 100; pct += 30) { onProgresso?.(pct); await espera(120) }
   } else await espera()
-  const evid = arquivo ? await analisarSb3(arquivo) : null
+  let evid = null
+  if (arquivo) {
+    try { evid = await analisarSb3(arquivo) } catch (err) { throw new ErroApi(err instanceof Error ? err.message : 'Não consegui analisar o .sb3.') }
+  }
   if (id) {
     const p = db.projetos.find((x) => x.id === id)
     if (!p) throw new ErroApi('Projeto não encontrado.')
     Object.assign(p, entrada)
     const av = db.avaliacoes.find((a) => a.projetoId === p.id)
     if (av) av.status = p.status
-    if (arquivo) { p.sb3Nome = arquivo.name; p.sb3Evidencias = evid; p.sb3AnalisadoEm = agora(); arquivosSb3.set(p.id, arquivo) }
+    if (arquivo) { p.sb3Nome = textoLimpo(arquivo.name, 200); p.sb3Evidencias = evid; p.sb3AnalisadoEm = agora(); arquivosSb3.set(p.id, arquivo) }
     persistir()
     return clone(p)
   }
@@ -211,7 +262,7 @@ export async function salvarProjeto(entrada: ProjetoEntrada, arquivo: File | nul
   const p: Projeto = {
     ...entrada,
     id: novoId('p'),
-    sb3Nome: arquivo?.name ?? '',
+    sb3Nome: arquivo ? textoLimpo(arquivo.name, 200) : '',
     sb3Evidencias: evid,
     sb3AnalisadoEm: evid ? agora() : null,
     criadoPor: u.id,
@@ -259,7 +310,7 @@ export function lerCsvProjetos(texto: string): LinhaCsv[] {
     const linha: LinhaCsv = { nomeProjeto: c[iP] ?? '', nomeEstudante: c[iE] ?? '', linkProjeto: c[iL] ?? '', nre: iN >= 0 ? c[iN] ?? '' : '' }
     if (!linha.nomeProjeto || !linha.nomeEstudante) linha.erro = 'Falta nome do projeto ou do estudante'
     else if (duplicado(linha.nomeProjeto, linha.nomeEstudante)) linha.erro = 'Já existe este projeto para este estudante'
-    else if (!/^https:\/\/github\.com\/[^/]+\/[^/]+/.test(linha.linkProjeto)) linha.erro = 'Link do GitHub inválido'
+    else if (!linkGithubValido(linha.linkProjeto)) linha.erro = 'Link do GitHub inválido'
     return linha
   })
 }
@@ -267,7 +318,11 @@ export async function importarCsvProjetos(linhas: LinhaCsv[]) {
   const u = exigirUsuario('admin', 'avaliador')
   await espera(600)
   // TODO(backend): função de servidor de importação.
-  const validas = linhas.filter((l) => !l.erro)
+  if (linhas.length > 2000) throw new ErroApi('Importe no máximo 2.000 linhas por vez.')
+  // Revalida aqui: as linhas vêm do navegador e não são confiáveis.
+  const validas = linhas
+    .map((l) => ({ nomeProjeto: textoLimpo(l.nomeProjeto, 150), nomeEstudante: textoLimpo(l.nomeEstudante, 150), nre: textoLimpo(l.nre, 80), linkProjeto: textoLimpo(l.linkProjeto, 300) }))
+    .filter((l) => l.nomeProjeto && l.nomeEstudante && linkGithubValido(l.linkProjeto) && !duplicado(l.nomeProjeto, l.nomeEstudante))
   for (const l of validas) {
     db.projetos.unshift({
       id: novoId('p'), nomeProjeto: l.nomeProjeto, nomeEstudante: l.nomeEstudante, nre: l.nre, tipo: 'github',
@@ -331,7 +386,7 @@ export async function exportarCsv(f: FiltroAvaliacoes) {
   const xs = filtrarAvaliacoes(f)
   const rubs = db.rubricas.filter((r) => xs.some((a) => a.rubricaId === r.id))
   const crits = rubs.flatMap((r) => r.criterios)
-  const esc = (v: string | number | null) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const esc = celulaCsv
   const cab = ['Projeto', 'Estudante', 'NRE', 'Subcategoria', 'Rubrica', ...crits.map((c) => c.nome), 'Nota final', 'Status']
   const linhas = xs.map((a) => {
     const p = db.projetos.find((x) => x.id === a.projetoId)
@@ -391,21 +446,50 @@ export interface RevisaoEntrada {
   situacao: Situacao
   observacao: string
 }
+/**
+ * Validação "de servidor" das notas: cada nota precisa apontar para um
+ * critério, nível e itens da própria rubrica; nota livre só no desempate,
+ * de 0 a 10. Impede gravar pontos que a rubrica não permite.
+ */
+function validarNotas(r: Rubrica, notas: NotaCriterio[]): NotaCriterio[] {
+  if (!Array.isArray(notas) || notas.length > r.criterios.length) throw new ErroApi('Notas inválidas.')
+  return notas.map((n) => {
+    const c = r.criterios.find((x) => x.id === n.criterioId)
+    if (!c) throw new ErroApi('Nota para um critério que não está na rubrica.')
+    const nivel = n.nivelId === null ? null : c.niveis.find((l) => l.id === n.nivelId)
+    if (nivel === undefined) throw new ErroApi(`Nível inválido em "${c.nome}".`)
+    const itensValidos = new Set(c.niveis.flatMap((l) => l.itens.map((i) => i.id)))
+    const itens = Array.isArray(n.itensMarcados) ? n.itensMarcados.filter((i) => itensValidos.has(i)) : []
+    let notaLivre: number | null = null
+    if (c.desempate && n.notaLivre !== null && n.notaLivre !== undefined) {
+      notaLivre = Number(n.notaLivre)
+      if (!Number.isFinite(notaLivre) || notaLivre < 0 || notaLivre > 10) throw new ErroApi('A nota de desempate vai de 0 a 10.')
+    }
+    return {
+      criterioId: c.id, nivelId: c.desempate ? null : nivel?.id ?? null, itensMarcados: [...new Set(itens)],
+      zerado: !!n.zerado && c.permiteZerar, notaLivre, justificativa: textoLimpo(n.justificativa, 4000),
+    }
+  })
+}
+const SITUACOES: Situacao[] = ['aguardando_revisao', 'revisado', 'rejeitado']
+
 export async function salvarRevisao(id: string, e: RevisaoEntrada) {
   const u = exigirUsuario('admin', 'avaliador')
   await espera(350)
   const a = db.avaliacoes.find((x) => x.id === id)
   if (!a) throw new ErroApi('Avaliação não encontrada.')
   const r = db.rubricas.find((x) => x.id === a.rubricaId)!
-  const nota = calcularNota(r, e.notas)
+  if (!SITUACOES.includes(e.situacao)) throw new ErroApi('Situação inválida.')
+  const notas = validarNotas(r, e.notas)
+  const nota = calcularNota(r, notas)
   const humano = e.situacao !== 'aguardando_revisao'
   Object.assign(a, {
-    notas: clone(e.notas), resumo: e.resumo, status: e.situacao, revisadoHumanamente: humano,
+    notas, resumo: textoLimpo(e.resumo, 8000), status: e.situacao, revisadoHumanamente: humano,
     notaFinal: nota.total, revisadoPor: humano ? u.id : a.revisadoPor, atualizadoEm: agora(),
   })
   const p = db.projetos.find((x) => x.id === a.projetoId)
   if (p) p.status = e.situacao
-  db.historico.push({ id: novoId('h'), avaliacaoId: id, usuarioId: u.id, acao: 'revisao_manual', modelo: null, nota: nota.total, observacao: e.observacao, em: agora() })
+  db.historico.push({ id: novoId('h'), avaliacaoId: id, usuarioId: u.id, acao: 'revisao_manual', modelo: null, nota: nota.total, observacao: textoLimpo(e.observacao, 2000), em: agora() })
   persistir()
   return nota
 }
@@ -448,6 +532,7 @@ export async function historicoDaAvaliacao(id: string) {
 
 /** Próxima avaliação a corrigir (N2): em avaliação primeiro, depois aguardando revisão. */
 export async function proximaPendente(excetoId: string) {
+  exigirUsuario()
   await espera(60)
   const ordem: StatusProjeto[] = ['em_avaliacao', 'aguardando_revisao']
   for (const s of ordem) {
@@ -478,6 +563,12 @@ export async function obterRubrica(id: string) {
 export async function salvarRubrica(r: Rubrica) {
   exigirUsuario('admin')
   await espera(300)
+  if (!textoLimpo(r.nome, 150)) throw new ErroApi('Dê um nome à rubrica.')
+  if (r.criterios.length > 50) throw new ErroApi('Uma rubrica pode ter no máximo 50 critérios.')
+  for (const c of r.criterios) {
+    if (!Number.isFinite(c.peso) || c.peso < 0 || c.peso > 100) throw new ErroApi(`Peso inválido em "${c.nome}".`)
+    if (c.niveis.some((l) => !Number.isFinite(l.pontos) || l.pontos < 0 || l.pontos > 1000)) throw new ErroApi(`Pontos inválidos em "${c.nome}".`)
+  }
   const i = db.rubricas.findIndex((x) => x.id === r.id)
   if (i >= 0) db.rubricas[i] = clone(r)
   else db.rubricas.push(clone(r))
@@ -526,11 +617,18 @@ export async function listarUsuarios() {
   await espera()
   return clone(db.usuarios)
 }
-export async function criarUsuario(e: { nome: string; email: string; senha: string; perfil: Perfil }) {
+const PERFIS: Perfil[] = ['admin', 'avaliador', 'visualizador']
+
+export async function criarUsuario(dados: { nome: string; email: string; senha: string; perfil: Perfil }) {
   exigirUsuario('admin')
   await espera(400)
-  if (e.senha.length < 6) throw new ErroApi('A senha temporária precisa ter pelo menos 6 caracteres.')
-  if (db.usuarios.some((u) => u.email.toLowerCase() === e.email.toLowerCase())) throw new ErroApi('Já existe um usuário com este e-mail.')
+  const e = { nome: textoLimpo(dados.nome, 120), email: textoLimpo(dados.email, 254).toLowerCase(), senha: String(dados.senha ?? ''), perfil: dados.perfil }
+  if (!e.nome) throw new ErroApi('Informe o nome.')
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.email)) throw new ErroApi('E-mail inválido.')
+  if (!PERFIS.includes(e.perfil)) throw new ErroApi('Perfil inválido.')
+  const problema = problemaNaSenha(e.senha, e.email)
+  if (problema) throw new ErroApi(problema)
+  if (db.usuarios.some((u) => u.email.toLowerCase() === e.email)) throw new ErroApi('Já existe um usuário com este e-mail.')
   const u: Usuario = { id: novoId('u'), nome: e.nome, email: e.email, perfil: e.perfil, trocarSenha: true, criadoEm: agora() }
   db.usuarios.push(u)
   db.senhas[u.id] = e.senha
@@ -540,15 +638,21 @@ export async function criarUsuario(e: { nome: string; email: string; senha: stri
 export async function alterarPerfil(id: string, perfil: Perfil) {
   const eu = exigirUsuario('admin')
   await espera()
+  if (!PERFIS.includes(perfil)) throw new ErroApi('Perfil inválido.')
   if (id === eu.id && perfil !== 'admin') throw new ErroApi('Você não pode tirar seu próprio acesso de administrador.')
-  db.usuarios.find((u) => u.id === id)!.perfil = perfil
+  const alvo = db.usuarios.find((u) => u.id === id)
+  if (!alvo) throw new ErroApi('Usuário não encontrado.')
+  alvo.perfil = perfil
   persistir()
 }
 export async function resetarSenha(id: string, senha: string) {
   exigirUsuario('admin')
   await espera()
-  if (senha.length < 6) throw new ErroApi('A senha temporária precisa ter pelo menos 6 caracteres.')
+  const alvo = db.usuarios.find((u) => u.id === id)
+  if (!alvo) throw new ErroApi('Usuário não encontrado.')
+  const problema = problemaNaSenha(senha, alvo.email)
+  if (problema) throw new ErroApi(problema)
   db.senhas[id] = senha
-  db.usuarios.find((u) => u.id === id)!.trocarSenha = true
+  alvo.trocarSenha = true
   persistir()
 }

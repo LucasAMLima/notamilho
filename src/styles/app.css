@@ -6,8 +6,8 @@
    Azul petróleo + amarelo sol, Plus Jakarta Sans, cantos arredondados.
    Contraste AA verificado (ver docs/DESIGN-SYSTEM.md). */
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 
   --color-petroleo-50: #e8f3f5;
   --color-petroleo-100: #cfe6ea;

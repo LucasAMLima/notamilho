@@ -57,6 +57,9 @@ Toda leitura e gravação passa por `src/lib/api.ts`. Reimplemente cada função
 
 Nenhuma chamada aponta para o backend do site original.
 
+## Segurança
+Veja [`SEGURANCA.md`](SEGURANCA.md): achados da auditoria, cabeçalhos/CSP (`cabecalhos-seguranca.ts`, gerados em `dist/_headers`), regras de validação (`src/lib/seguranca.ts`) e **o que o backend precisa ter antes de receber dados reais**. Senhas novas: mínimo de 8 caracteres, sem senhas comuns. O CI (`.github/workflows/seguranca.yml`) roda gitleaks, `npm audit`, lint e build.
+
 ## Qualidade
 - Acessibilidade WCAG 2.2 AA: rótulos ligados aos campos, foco visível, navegação por teclado, link "pular para o conteúdo", landmarks, um `h1` por página, contraste verificado, `prefers-reduced-motion`.
 - Responsivo de 360 px a 1920 px (tabelas viram cartões abaixo de 768 px).

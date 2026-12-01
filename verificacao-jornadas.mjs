@@ -170,7 +170,7 @@ await page.waitForURL('**/editar'); log('rubrica nova salva')
 // Usuários
 await page.goto(BASE + '/usuarios')
 await page.getByRole('button', { name: 'Novo usuário' }).click()
-await page.getByLabel('Nome').fill('Pessoa Teste'); await page.getByLabel('E-mail').fill('teste@exemplo.org'); await page.getByLabel('Senha temporária').fill('123456')
+await page.getByLabel('Nome').fill('Pessoa Teste'); await page.getByLabel('E-mail').fill('teste@exemplo.org'); await page.getByLabel('Senha temporária').fill('Milharal-2026!')
 await page.getByRole('button', { name: 'Criar usuário' }).click()
 await page.getByText(/Pessoa Teste criado/).waitFor(); log('usuário criado')
 await axe('usuarios')

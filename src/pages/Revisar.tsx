@@ -10,6 +10,7 @@ import { useSessao } from '@/lib/sessao'
 import type { Criterio, NotaCriterio, Projeto } from '@/lib/types'
 import { AreaTexto, Botao, Caixa, Cabecalho, Campo, Cartao, Dialogo, Entrada, Erro, EsqueletoLista, Selo, classeBotao, cx, useTitulo } from '@/components/ui'
 import { AnaliseSb3 } from './ProjetoDetalhe'
+import { hrefSeguro } from '@/lib/seguranca'
 
 const CONCLUSAO = '__conclusao'
 const chaveRascunho = (id: string) => `notamilho:rascunho:${id}`
@@ -28,7 +29,10 @@ export function Revisar() {
 function lerRascunho(id: string, depoisDe: string): Rascunho | null {
   try {
     const r = JSON.parse(localStorage.getItem(chaveRascunho(id)) ?? 'null') as Rascunho | null
-    return r && r.em > depoisDe ? r : null
+    // O rascunho vem do armazenamento do navegador: confere a forma antes de usar.
+    const ok = !!r && typeof r === 'object' && Array.isArray(r.notas) && typeof r.resumo === 'string' && typeof r.observacao === 'string' && typeof r.em === 'string'
+      && ['aguardando_revisao', 'revisado', 'rejeitado'].includes(r.situacao)
+    return ok && r!.em > depoisDe ? r : null
   } catch { return null }
 }
 
@@ -260,8 +264,10 @@ function Evidencias({ projeto }: { projeto: Projeto }) {
   return (
     <Cartao className="p-5">
       <h3 className="mb-2 font-sans text-[15px] font-semibold">{projeto.tipo === 'github' ? 'Repositório do estudante' : 'Arquivo'}</h3>
-      {projeto.tipo === 'github'
-        ? <a href={projeto.linkProjeto} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 break-all font-medium text-petroleo-700 hover:underline">{projeto.linkProjeto}<ExternalLink className="size-4 shrink-0" aria-hidden /><span className="sr-only">(abre em nova aba)</span></a>
+      {projeto.tipo === 'github' && !hrefSeguro(projeto.linkProjeto)
+        ? <p className="break-all text-cinza-600">{projeto.linkProjeto || '—'} (link inválido, não aberto)</p>
+        : projeto.tipo === 'github'
+        ? <a href={hrefSeguro(projeto.linkProjeto)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 break-all font-medium text-petroleo-700 hover:underline">{projeto.linkProjeto}<ExternalLink className="size-4 shrink-0" aria-hidden /><span className="sr-only">(abre em nova aba)</span></a>
         : <p className="text-cinza-600">Sem análise do arquivo. Reanalise na página do projeto.</p>}
       <p className="mt-3 text-[14px] text-cinza-600">Abra o projeto em outra aba e confira os itens de cada critério.</p>
     </Cartao>
