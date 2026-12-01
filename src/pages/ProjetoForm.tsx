@@ -99,8 +99,8 @@ function ProjetoForm({ inicial }: { inicial?: api.ProjetoLinha }) {
             <legend className="mb-3 text-sm font-medium text-cinza-800">Tipo de projeto</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               {([['scratch', 'Scratch', 'Envio do arquivo .sb3, com análise automática', Upload], ['github', 'GitHub', 'Link do repositório do site', Github]] as const).map(([k, rot, desc, Icone]) => (
-                <label key={k} className={cx('flex cursor-pointer items-start gap-3 rounded-md border p-4 transition-colors', tipo === k ? 'border-mata-600 bg-mata-50 ring-1 ring-mata-600' : 'border-cinza-300 hover:border-cinza-400', editando && 'cursor-not-allowed opacity-70')}>
-                  <input type="radio" name="tipo" value={k} checked={tipo === k} disabled={editando} onChange={() => { setTipo(k); setV((x) => ({ ...x, rubricaId: '' })) }} className="mt-1 size-4 accent-mata-700" />
+                <label key={k} className={cx('flex cursor-pointer items-start gap-3 rounded-md border p-4 transition-colors', tipo === k ? 'border-petroleo-600 bg-petroleo-50 ring-1 ring-petroleo-600' : 'border-cinza-300 hover:border-cinza-400', editando && 'cursor-not-allowed opacity-70')}>
+                  <input type="radio" name="tipo" value={k} checked={tipo === k} disabled={editando} onChange={() => { setTipo(k); setV((x) => ({ ...x, rubricaId: '' })) }} className="mt-1 size-4 accent-petroleo-700" />
                   <span><span className="flex items-center gap-2 font-semibold"><Icone className="size-4" aria-hidden />{rot}</span><span className="text-[14px] text-cinza-600">{desc}</span></span>
                 </label>
               ))}
@@ -180,18 +180,18 @@ function ZonaArquivo({ arquivo, atual, erro, aoEscolher, progresso }: { arquivo:
       <div
         onDragOver={(e) => { e.preventDefault(); setArrastando(true) }} onDragLeave={() => setArrastando(false)}
         onDrop={(e) => { e.preventDefault(); setArrastando(false); const f = e.dataTransfer.files[0]; if (f) aoEscolher(f) }}
-        className={cx('flex min-h-[92px] flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed px-3 py-3 text-center text-[14px]', arrastando ? 'border-mata-600 bg-mata-50' : erro ? 'border-erro-600' : 'border-cinza-300')}>
+        className={cx('flex min-h-[92px] flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed px-3 py-3 text-center text-[14px]', arrastando ? 'border-petroleo-600 bg-petroleo-50' : erro ? 'border-erro-600' : 'border-cinza-300')}>
         {arquivo ? <span className="font-medium break-all">{arquivo.name} <span className="text-cinza-600">({(arquivo.size / 1048576).toFixed(1)} MB)</span></span>
           : atual ? <span className="text-cinza-700">Atual: <span className="font-medium">{atual}</span></span>
           : <span className="text-cinza-600">Arraste o arquivo aqui</span>}
-        <button type="button" onClick={() => ref.current?.click()} className="font-semibold text-mata-700 underline-offset-2 hover:underline" aria-describedby="rot-sb3 dica-sb3">
+        <button type="button" onClick={() => ref.current?.click()} className="font-semibold text-petroleo-700 underline-offset-2 hover:underline" aria-describedby="rot-sb3 dica-sb3">
           {arquivo || atual ? 'Trocar arquivo' : 'ou escolha no computador'}
         </button>
         <input ref={ref} type="file" accept=".sb3" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) aoEscolher(f) }} />
       </div>
       {progresso !== null && (
         <div className="h-1.5 overflow-hidden rounded bg-cinza-100" role="progressbar" aria-label="Envio do arquivo" aria-valuenow={progresso} aria-valuemin={0} aria-valuemax={100}>
-          <div className="h-full bg-mata-600 transition-[width]" style={{ width: `${progresso}%` }} />
+          <div className="h-full bg-petroleo-600 transition-[width]" style={{ width: `${progresso}%` }} />
         </div>
       )}
       {erro ? <p role="alert" className="text-[13px] font-medium text-erro-700">{erro}</p> : <p id="dica-sb3" className="text-[13px] text-cinza-600">Até 100 MB. A análise do projeto roda logo após o envio.</p>}

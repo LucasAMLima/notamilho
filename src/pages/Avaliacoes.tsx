@@ -81,9 +81,9 @@ export function Avaliacoes() {
               </thead>
               <tbody>
                 {q.data.itens.map((a) => (
-                  <tr key={a.id} className="border-t border-cinza-200 hover:bg-mata-50/40">
+                  <tr key={a.id} className="border-t border-cinza-200 hover:bg-petroleo-50/40">
                     <td className="px-4 py-3">
-                      <Link to="/projetos/$id" params={{ id: a.projetoId }} className="font-semibold hover:text-mata-700 hover:underline">{a.projetoNome}</Link>
+                      <Link to="/projetos/$id" params={{ id: a.projetoId }} className="font-semibold hover:text-petroleo-700 hover:underline">{a.projetoNome}</Link>
                       <div className="text-[13px] text-cinza-600">{a.estudante} · {subcategoriaCurta[a.subcategoria]}</div>
                     </td>
                     <td className="px-4 py-3"><Selo tom={statusAvaliacao[a.status].tom}>{statusAvaliacao[a.status].rotulo}</Selo>{a.revisadoHumanamente && <div className="mt-1 text-[12px] text-sucesso-700">Revisada por pessoa</div>}</td>
@@ -92,7 +92,7 @@ export function Avaliacoes() {
                     <td className="num px-4 py-3 text-right text-[16px] font-semibold">{a.notaFinal ?? <span className="text-cinza-400">—</span>}</td>
                     <td className="px-4 py-3 whitespace-nowrap text-cinza-600">{dataCurta(a.atualizadoEm)}</td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <Link to="/avaliacoes/$id/revisar" params={{ id: a.id }} className="font-medium text-mata-700 hover:underline">{a.status === 'em_avaliacao' ? 'Corrigir' : 'Revisar'}<span className="sr-only"> {a.projetoNome}</span></Link>
+                      <Link to="/avaliacoes/$id/revisar" params={{ id: a.id }} className="font-medium text-petroleo-700 hover:underline">{a.status === 'em_avaliacao' ? 'Corrigir' : 'Revisar'}<span className="sr-only"> {a.projetoNome}</span></Link>
                     </td>
                   </tr>
                 ))}
@@ -101,7 +101,7 @@ export function Avaliacoes() {
             <ul className="divide-y divide-cinza-200 md:hidden">
               {q.data.itens.map((a) => (
                 <li key={a.id}>
-                  <Link to="/avaliacoes/$id/revisar" params={{ id: a.id }} className="flex items-start justify-between gap-3 px-4 py-3.5 active:bg-mata-50">
+                  <Link to="/avaliacoes/$id/revisar" params={{ id: a.id }} className="flex items-start justify-between gap-3 px-4 py-3.5 active:bg-petroleo-50">
                     <span className="min-w-0">
                       <span className="block font-semibold">{a.projetoNome}</span>
                       <span className="block text-[13px] text-cinza-600">{a.estudante} · {a.avaliador}</span>

@@ -30,7 +30,7 @@ export function Historico() {
       <div role="group" aria-label="Filtrar por tipo" className="mb-4 flex flex-wrap gap-2">
         {([['', 'Tudo'], ['ia', 'IA'], ['revisao_manual', 'Revisões manuais'], ['criada', 'Criação']] as const).map(([k, r]) => (
           <button key={k} type="button" aria-pressed={tipo === k} onClick={() => setTipo(k)}
-            className={cx('h-9 rounded-full border px-4 text-[14px]', tipo === k ? 'border-mata-700 bg-mata-700 text-white' : 'border-cinza-300 bg-superficie hover:border-cinza-400')}>{r}</button>
+            className={cx('h-9 rounded-full border px-4 text-[14px]', tipo === k ? 'border-petroleo-700 bg-petroleo-700 text-white' : 'border-cinza-300 bg-superficie hover:border-cinza-400')}>{r}</button>
         ))}
       </div>
       <Cartao>

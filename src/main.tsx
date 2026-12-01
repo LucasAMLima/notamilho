@@ -6,8 +6,7 @@ import { Toaster } from 'sonner'
 import { ProvedorSessao } from '@/lib/sessao'
 import { aplicarTema, useTema } from '@/lib/tema'
 import { router } from './router'
-import '@fontsource-variable/inter/wght.css'
-import '@fontsource-variable/literata/opsz.css'
+import '@fontsource-variable/plus-jakarta-sans/wght.css'
 import './styles/app.css'
 
 aplicarTema()

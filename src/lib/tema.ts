@@ -17,7 +17,7 @@ export function aplicarTema() {
   const escuro = temaEscuroAtivo()
   document.documentElement.classList.toggle('dark', escuro)
   document.documentElement.style.colorScheme = escuro ? 'dark' : 'light'
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', escuro ? '#111613' : '#1e4d3a')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', escuro ? '#0b181c' : '#0f4c5c')
 }
 midia?.addEventListener('change', () => { aplicarTema(); ouvintes.forEach((o) => o()) })
 

@@ -89,7 +89,7 @@ function Editor({ inicial }: { inicial: Rubrica }) {
               {ordenados.map((k, i) => (
                 <li key={k.id} className="flex items-center gap-1">
                   <button type="button" onClick={() => setSel(k.id)} aria-current={sel === k.id ? 'true' : undefined}
-                    className={cx('flex min-h-11 flex-1 items-center gap-2 rounded-md px-3 py-2 text-left text-[14px]', sel === k.id ? 'bg-mata-50 font-semibold text-mata-800' : 'hover:bg-cinza-50')}>
+                    className={cx('flex min-h-11 flex-1 items-center gap-2 rounded-md px-3 py-2 text-left text-[14px]', sel === k.id ? 'bg-petroleo-50 font-semibold text-petroleo-800' : 'hover:bg-cinza-50')}>
                     <span className="num w-5 text-cinza-500">{k.desempate ? 'D' : i + 1}</span><span className="min-w-0 flex-1 truncate">{k.nome}</span>
                     {!k.desempate && k.niveis.length === 0 && <Selo tom="aviso" ponto={false}>sem níveis</Selo>}
                   </button>

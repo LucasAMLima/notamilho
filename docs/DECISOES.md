@@ -32,3 +32,4 @@
 | 30/11/2026 | Sugestão de nível (N3) lê o número da regra textual ("no mínimo 2", "todos"); itens de todos os níveis aparecem juntos para marcar | Permite sugerir sem mudar o modelo da rubrica | — |
 | 30/11/2026 | Rascunho (N4) fica no navegador por avaliação e some ao salvar | Não depende de backend | — |
 | 30/11/2026 | Modo escuro (N6) redefine variáveis de cor; contraste AA verificado com axe nas telas principais | Acessibilidade | — |
+| 01/12/2026 | Direção visual trocada para C (Colheita): azul-petróleo #0f4c5c, amarelo-sol #ffc93c, Plus Jakarta Sans, cantos 8/12/18 px | "vamos usar o C. Colheita" | Lucas |

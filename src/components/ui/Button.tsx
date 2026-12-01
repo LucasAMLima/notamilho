@@ -8,9 +8,9 @@ type Tamanho = 'sm' | 'md'
 const base =
   'inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap select-none transition-colors duration-[var(--dur-fast)] disabled:opacity-55 disabled:cursor-not-allowed'
 const variantes: Record<Variante, string> = {
-  primario: 'bg-mata-700 text-white hover:bg-mata-800 active:bg-mata-900',
+  primario: 'bg-petroleo-700 text-white hover:bg-petroleo-800 active:bg-petroleo-900',
   secundario: 'bg-superficie text-tinta border border-cinza-300 hover:bg-cinza-50 active:bg-cinza-100',
-  fantasma: 'text-mata-700 hover:bg-mata-50 active:bg-mata-100',
+  fantasma: 'text-petroleo-700 hover:bg-petroleo-50 active:bg-petroleo-100',
   perigo: 'bg-erro-600 text-white hover:bg-erro-700',
 }
 const tamanhos: Record<Tamanho, string> = {

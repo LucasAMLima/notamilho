@@ -37,8 +37,8 @@ export function RubricaNova() {
         <fieldset className="grid gap-3 sm:grid-cols-2">
           <legend className="sr-only">Como criar</legend>
           {([['ia', 'Importar com IA', 'Envie a rubrica oficial e revise o que foi extraído.', Sparkles], ['vazia', 'Começar do zero', 'Crie critérios e níveis manualmente.', FilePlus2]] as const).map(([k, t, d, I]) => (
-            <label key={k} className={cx('flex cursor-pointer items-start gap-3 rounded-lg border bg-superficie p-4', modo === k ? 'border-mata-600 ring-1 ring-mata-600' : 'border-cinza-300')}>
-              <input type="radio" name="modo" className="mt-1 size-4 accent-mata-700" checked={modo === k} onChange={() => setModo(k)} />
+            <label key={k} className={cx('flex cursor-pointer items-start gap-3 rounded-lg border bg-superficie p-4', modo === k ? 'border-petroleo-600 ring-1 ring-petroleo-600' : 'border-cinza-300')}>
+              <input type="radio" name="modo" className="mt-1 size-4 accent-petroleo-700" checked={modo === k} onChange={() => setModo(k)} />
               <span><span className="flex items-center gap-2 font-semibold"><I className="size-4" aria-hidden />{t}</span><span className="text-[14px] text-cinza-600">{d}</span></span>
             </label>
           ))}
@@ -54,7 +54,7 @@ export function RubricaNova() {
             <div role="radiogroup" aria-label="Origem" className="flex gap-2">
               {(['texto', 'arquivo'] as const).map((f) => (
                 <button key={f} type="button" role="radio" aria-checked={fonte === f} onClick={() => setFonte(f)}
-                  className={cx('h-9 rounded-full border px-4 text-[14px]', fonte === f ? 'border-mata-700 bg-mata-700 text-white' : 'border-cinza-300')}>
+                  className={cx('h-9 rounded-full border px-4 text-[14px]', fonte === f ? 'border-petroleo-700 bg-petroleo-700 text-white' : 'border-cinza-300')}>
                   {f === 'texto' ? 'Colar texto' : 'Enviar arquivo'}
                 </button>
               ))}

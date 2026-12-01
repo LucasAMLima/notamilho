@@ -72,7 +72,7 @@ export function ProjetoDetalhe() {
               {p.tipo === 'github' && !hrefSeguro(p.linkProjeto) ? (
                 <p className="break-all text-cinza-600">{p.linkProjeto || '—'} <span className="text-[14px]">(link inválido, não aberto)</span></p>
               ) : p.tipo === 'github' ? (
-                <a href={hrefSeguro(p.linkProjeto)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 break-all font-medium text-mata-700 hover:underline">
+                <a href={hrefSeguro(p.linkProjeto)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 break-all font-medium text-petroleo-700 hover:underline">
                   {p.linkProjeto}<ExternalLink className="size-4 shrink-0" aria-hidden /><span className="sr-only">(abre em nova aba)</span>
                 </a>
               ) : (

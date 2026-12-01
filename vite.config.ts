@@ -17,7 +17,8 @@ function cabecalhosDeSeguranca(): Plugin {
 export default defineConfig({
   plugins: [react(), tailwindcss(), cabecalhosDeSeguranca()],
   resolve: { alias: { '@': '/src' } },
-  build: { sourcemap: false },
+  // Fontes nunca viram data: URI (a CSP só aceita fontes do próprio site).
+  build: { sourcemap: false, assetsInlineLimit: (arquivo) => (/\.(woff2?|ttf|otf)$/.test(arquivo) ? false : undefined) },
   server: { headers: { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' } },
   preview: { headers: CABECALHOS },
 })
