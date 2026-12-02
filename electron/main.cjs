@@ -14,13 +14,13 @@ const { pathToFileURL } = require('node:url')
 const { CSP } = require('./csp.cjs')
 const ia = require('./ia.cjs')
 const backup = require('./backup.cjs')
+const anexos = require('./anexos.cjs')
 
 const ESQUEMA = 'app'
 const HOST = 'notamilho'
 const DIST = path.join(__dirname, '..', 'dist')
 const ARQ_DADOS = 'notamilho-dados.json'
-const PASTA_SB3 = 'arquivos-sb3'
-const ID_OK = /^[A-Za-z0-9_-]{1,64}$/
+const EXT_VIDEO = ['mp4', 'm4v', 'mov', 'webm', 'mkv', 'avi', 'wmv']
 
 // Testes automáticos usam um perfil separado (config e chave da IA).
 if (process.env.NOTAMILHO_PERFIL) app.setPath('userData', process.env.NOTAMILHO_PERFIL)
@@ -50,10 +50,6 @@ function exigirPasta() {
   if (!p) throw new Error('A pasta de dados não foi encontrada. Escolha a pasta de novo em Configurações.')
   return p
 }
-const caminhoSb3 = (id) => {
-  if (!ID_OK.test(String(id))) throw new Error('Identificador inválido.')
-  return path.join(exigirPasta(), PASTA_SB3, `${id}.sb3`)
-}
 
 /** Grava sem risco de arquivo pela metade: escreve num temporário e renomeia. Mantém a versão anterior em .anterior. */
 async function gravarAtomico(destino, conteudo) {
@@ -77,7 +73,7 @@ function criarJanela() {
     },
   })
   janela.once('ready-to-show', () => janela.show())
-  // Links externos (GitHub, Scratch) abrem no navegador; o app nunca navega para fora.
+  // Links externos (ex.: vídeo no YouTube) abrem no navegador; o app nunca navega para fora.
   janela.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) shell.openExternal(url)
     return { action: 'deny' }
@@ -135,14 +131,13 @@ function registrarOperacoes() {
     })
     if (r.canceled || !r.filePaths[0]) return null
     const nova = r.filePaths[0]
-    await fsp.mkdir(path.join(nova, PASTA_SB3), { recursive: true })
+    await fsp.mkdir(nova, { recursive: true })
     const anterior = pastaDados()
     const jaTemDados = fs.existsSync(path.join(nova, ARQ_DADOS))
     let acao = jaTemDados ? 'abriu' : 'nova'
     if (!jaTemDados && anterior && path.resolve(anterior) !== path.resolve(nova) && fs.existsSync(path.join(anterior, ARQ_DADOS))) {
       await fsp.copyFile(path.join(anterior, ARQ_DADOS), path.join(nova, ARQ_DADOS))
-      const sb3s = await fsp.readdir(path.join(anterior, PASTA_SB3)).catch(() => [])
-      for (const f of sb3s) if (f.endsWith('.sb3')) await fsp.copyFile(path.join(anterior, PASTA_SB3, f), path.join(nova, PASTA_SB3, f))
+      if (fs.existsSync(path.join(anterior, anexos.PASTA))) await fsp.cp(path.join(anterior, anexos.PASTA), path.join(nova, anexos.PASTA), { recursive: true })
       acao = 'copiou'
     }
     config.pasta = nova
@@ -160,17 +155,27 @@ function registrarOperacoes() {
     await gravarAtomico(path.join(exigirPasta(), ARQ_DADOS), json)
   })
 
-  ipc('sb3:gravar', async (id, bytes) => {
-    if (!(bytes instanceof Uint8Array) || bytes.byteLength > 100 * 1024 * 1024) throw new Error('Arquivo inválido.')
-    const destino = caminhoSb3(id)
-    await fsp.mkdir(path.dirname(destino), { recursive: true })
-    await gravarAtomico(destino, bytes)
+  ipc('anexo:copiar', (projetoId, tipo, origem) => anexos.copiar(exigirPasta(), projetoId, tipo, origem))
+  ipc('anexo:excluir', (projetoId, tipo) => anexos.excluir(exigirPasta(), projetoId, tipo))
+  ipc('anexo:excluirProjeto', (projetoId) => anexos.excluirProjeto(exigirPasta(), projetoId))
+  ipc('anexo:abrir', async (projetoId, tipo) => {
+    const c = anexos.localizar(exigirPasta(), projetoId, tipo)
+    if (!c) throw new Error('O arquivo não está mais na pasta de dados.')
+    const erro = await shell.openPath(c)
+    if (erro) throw new Error(`O Windows não conseguiu abrir o arquivo: ${erro}`)
   })
-  ipc('sb3:ler', async (id) => {
-    try { return new Uint8Array(await fsp.readFile(caminhoSb3(id))) } catch (e) { if (e.code === 'ENOENT') return null; throw e }
+  ipc('anexo:mostrar', (projetoId, tipo) => { const c = anexos.localizar(exigirPasta(), projetoId, tipo); if (c) shell.showItemInFolder(c) })
+
+  /** Abre o vídeo do projeto no player do Windows. Só aceita arquivos de vídeo (nunca um programa). */
+  ipc('video:abrir', async (caminho) => {
+    if (typeof caminho !== 'string' || !path.isAbsolute(caminho) || caminho.startsWith('\\\\')) throw new Error('Caminho do vídeo inválido.')
+    const ext = path.extname(caminho).slice(1).toLowerCase()
+    if (!EXT_VIDEO.includes(ext)) throw new Error('Esse arquivo não é um vídeo.')
+    const st = await fsp.stat(caminho).catch(() => null)
+    if (!st?.isFile()) throw new Error('O vídeo não foi encontrado nesse caminho. Ele pode ter sido movido ou apagado.')
+    const erro = await shell.openPath(caminho)
+    if (erro) throw new Error(`O Windows não conseguiu abrir o vídeo: ${erro}`)
   })
-  ipc('sb3:excluir', async (id) => { await fsp.rm(caminhoSb3(id), { force: true }) })
-  ipc('sb3:mostrar', (id) => { const c = caminhoSb3(id); if (fs.existsSync(c)) shell.showItemInFolder(c) })
 
   ipc('backup:exportar', async () => {
     const pasta = exigirPasta()
@@ -180,7 +185,7 @@ function registrarOperacoes() {
       filters: [{ name: 'Cópia de segurança do Notamilho', extensions: ['zip'] }],
     })
     if (r.canceled || !r.filePath) return null
-    await backup.exportar(pasta, ARQ_DADOS, PASTA_SB3, r.filePath)
+    await backup.exportar(pasta, ARQ_DADOS, r.filePath)
     return r.filePath
   })
   ipc('backup:restaurar', async () => {
@@ -190,7 +195,7 @@ function registrarOperacoes() {
       filters: [{ name: 'Cópia de segurança do Notamilho', extensions: ['zip'] }],
     })
     if (r.canceled || !r.filePaths[0]) return false
-    await backup.restaurar(r.filePaths[0], pasta, ARQ_DADOS, PASTA_SB3)
+    await backup.restaurar(r.filePaths[0], pasta, ARQ_DADOS)
     return true
   })
 
@@ -209,8 +214,9 @@ function registrarOperacoes() {
     return safeStorage.decryptString(Buffer.from(config.chaveIa, 'base64'))
   }
   ipc('ia:testar', async () => ia.testar(chaveIa()))
-  ipc('ia:avaliar', async (pedido) => ia.avaliar(chaveIa(), pedido, async (id) => {
-    try { return new Uint8Array(await fsp.readFile(caminhoSb3(id))) } catch { return null }
+  ipc('ia:avaliar', async (pedido) => ia.avaliar(chaveIa(), pedido, async (projetoId, parte) => {
+    const c = anexos.localizar(exigirPasta(), projetoId, parte)
+    return c ? { ext: path.extname(c).slice(1).toLowerCase(), bytes: await fsp.readFile(c) } : null
   }))
   ipc('ia:importarRubrica', async (pedido) => ia.importarRubrica(chaveIa(), pedido))
 

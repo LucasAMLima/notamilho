@@ -4,8 +4,8 @@ import { FolderPlus, Plus, Search } from 'lucide-react'
 import { useDeferredValue } from 'react'
 import * as api from '@/lib/api'
 import { useFiltroUrl } from '@/lib/filtros'
-import { dataCurta, statusProjeto, subcategoriaCurta, subcategorias, tipos } from '@/lib/rotulos'
-import type { StatusProjeto, Subcategoria } from '@/lib/types'
+import { dataCurta, statusProjeto } from '@/lib/rotulos'
+import type { StatusProjeto } from '@/lib/types'
 import { Botao, Cabecalho, CabecalhoOrdenavel, Cartao, Entrada, Erro, EsqueletoLista, Paginacao, Selecao, Selo, Vazio, classeBotao, useTitulo } from '@/components/ui'
 import { fmtPontos } from '@/lib/nota'
 
@@ -13,9 +13,10 @@ export function Projetos() {
   useTitulo('Projetos')
   const { f, definir, limpar } = useFiltroUrl({ campo: 'criadoEm', direcao: 'desc' })
   const busca = useDeferredValue(f.busca)
-  const filtro: api.FiltroProjetos = { busca, status: f.status as StatusProjeto | '', subcategoria: f.subcategoria as Subcategoria | '', pagina: f.pagina, ordem: f.ordem }
+  const filtro: api.FiltroProjetos = { busca, status: f.status as StatusProjeto | '', ano: f.ano, pagina: f.pagina, ordem: f.ordem }
   const q = useQuery({ queryKey: ['projetos', filtro], queryFn: () => api.listarProjetos(filtro), placeholderData: keepPreviousData })
-  const filtrando = Boolean(f.busca || f.status || f.subcategoria)
+  const anos = useQuery({ queryKey: ['anos'], queryFn: api.anosEscolares })
+  const filtrando = Boolean(f.busca || f.status || f.ano)
 
   return (
     <>
@@ -37,10 +38,10 @@ export function Projetos() {
             </Selecao>
           </div>
           <div>
-            <label htmlFor="f-sub" className="sr-only">Subcategoria</label>
-            <Selecao id="f-sub" value={f.subcategoria} onChange={(e) => definir({ subcategoria: e.target.value, pagina: 1 })}>
-              <option value="">Todas as subcategorias</option>
-              {Object.entries(subcategorias).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            <label htmlFor="f-ano" className="sr-only">Ano escolar</label>
+            <Selecao id="f-ano" value={f.ano} onChange={(e) => definir({ ano: e.target.value, pagina: 1 })}>
+              <option value="">Todos os anos</option>
+              {anos.data?.map((a) => <option key={a} value={a}>{a}º ano</option>)}
             </Selecao>
           </div>
         </div>
@@ -48,7 +49,7 @@ export function Projetos() {
         {q.isPending ? <EsqueletoLista /> : q.isError ? <Erro erro={q.error} tentarDeNovo={() => q.refetch()} /> : q.data.total === 0 ? (
           filtrando
             ? <Vazio titulo="Nenhum projeto com esses filtros" texto="Tente outro termo ou limpe os filtros." acao={<Botao variante="secundario" onClick={limpar}>Limpar filtros</Botao>} />
-            : <Vazio icone={<FolderPlus className="size-6" aria-hidden />} titulo="Nenhum projeto ainda" texto="Cadastre o primeiro projeto ou importe uma lista de repositórios GitHub." acao={<Link to="/projetos/novo" className={classeBotao('primario')}>Novo projeto</Link>} />
+            : <Vazio icone={<FolderPlus className="size-6" aria-hidden />} titulo="Nenhum projeto ainda" texto="Cadastre o primeiro projeto ou importe uma lista em CSV." acao={<Link to="/projetos/novo" className={classeBotao('primario')}>Novo projeto</Link>} />
         ) : (
           <div aria-busy={q.isFetching}>
             <table className="hidden w-full text-[14px] md:table">
@@ -56,7 +57,7 @@ export function Projetos() {
               <thead className="bg-cinza-50 text-cinza-600">
                 <tr>
                   <CabecalhoOrdenavel campo="nomeProjeto" rotulo="Projeto" ordem={f.ordem} aoOrdenar={(o) => definir({ ordem: o })} />
-                  <CabecalhoOrdenavel campo="subcategoria" rotulo="Categoria" ordem={f.ordem} aoOrdenar={(o) => definir({ ordem: o })} />
+                  <CabecalhoOrdenavel campo="anoEscolar" rotulo="Ano e arquivos" ordem={f.ordem} aoOrdenar={(o) => definir({ ordem: o })} />
                   <CabecalhoOrdenavel campo="status" rotulo="Status" ordem={f.ordem} aoOrdenar={(o) => definir({ ordem: o })} />
                   <th scope="col" className="px-4 py-2.5 text-left font-medium hidden xl:table-cell">Responsáveis</th>
                   <CabecalhoOrdenavel campo="ultimaNota" rotulo="Nota" alinhar="right" ordem={f.ordem} aoOrdenar={(o) => definir({ ordem: o })} />
@@ -70,9 +71,9 @@ export function Projetos() {
                       <Link to="/projetos/$id" params={{ id: p.id }} className="font-semibold text-tinta hover:text-petroleo-700 hover:underline">{p.nomeProjeto}</Link>
                       <div className="text-[13px] text-cinza-600">{p.nomeEstudante}{p.nre && ` · NRE ${p.nre}`}</div>
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap">{tipos[p.tipo]} · {subcategoriaCurta[p.subcategoria]}</td>
+                    <td className="px-4 py-3"><span className="whitespace-nowrap">{p.anoEscolar ? `${p.anoEscolar}º ano` : '—'}</span><div className="text-[13px] text-cinza-600">{p.arquivos}</div></td>
                     <td className="px-4 py-3"><Selo tom={statusProjeto[p.status].tom}>{statusProjeto[p.status].rotulo}</Selo></td>
-                    <td className="px-4 py-3 text-[13px] text-cinza-700 hidden xl:table-cell">Enviou: {p.submetidoPor}<br />Avaliou: {p.avaliadoPor}</td>
+                    <td className="px-4 py-3 text-[13px] text-cinza-700 hidden xl:table-cell">Cadastrou: {p.submetidoPor}<br />Avaliou: {p.avaliadoPor}</td>
                     <td className="num px-4 py-3 text-right text-[16px] font-semibold">{p.ultimaNota !== null ? fmtPontos(p.ultimaNota) : <span className="text-cinza-400">—</span>}</td>
                     <td className="px-4 py-3 whitespace-nowrap text-cinza-600">{dataCurta(p.criadoEm)}</td>
                   </tr>
@@ -85,7 +86,7 @@ export function Projetos() {
                   <Link to="/projetos/$id" params={{ id: p.id }} className="flex items-start justify-between gap-3 px-4 py-3.5 active:bg-petroleo-50">
                     <span className="min-w-0">
                       <span className="block font-semibold">{p.nomeProjeto}</span>
-                      <span className="block text-[13px] text-cinza-600">{p.nomeEstudante} · {tipos[p.tipo]} {subcategoriaCurta[p.subcategoria]}</span>
+                      <span className="block text-[13px] text-cinza-600">{p.nomeEstudante}{p.anoEscolar ? ` · ${p.anoEscolar}º ano` : ''} · {p.arquivos}</span>
                       <Selo className="mt-2" tom={statusProjeto[p.status].tom}>{statusProjeto[p.status].rotulo}</Selo>
                     </span>
                     <span className="num shrink-0 text-xl font-semibold">{p.ultimaNota !== null ? fmtPontos(p.ultimaNota) : <span className="text-cinza-400">—</span>}</span>

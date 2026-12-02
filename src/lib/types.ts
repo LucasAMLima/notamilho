@@ -1,8 +1,10 @@
-export type TipoProjeto = 'scratch' | 'github'
-export type Subcategoria = 'scratch_6_7' | 'scratch_8_9' | 'frontend'
 /** Fluxo único (E1): vale para o projeto e para a sua única avaliação (E2). */
 export type StatusProjeto = 'pendente' | 'em_avaliacao' | 'aguardando_revisao' | 'revisado' | 'rejeitado'
 export type StatusAvaliacao = StatusProjeto
+
+/** As três partes avaliadas de cada projeto. */
+export type Parte = 'pdf' | 'ppt' | 'video'
+export const PARTES: Parte[] = ['pdf', 'ppt', 'video']
 
 export interface ItemNivel {
   id: string
@@ -42,29 +44,20 @@ export interface Rubrica {
   criterios: Criterio[]
 }
 
-export interface Sb3Sprite {
+/** PDF ou apresentação copiados para a pasta de dados (anexos/<projeto>/<parte>.<ext>). */
+export interface AnexoArquivo {
   nome: string
-  scripts: number
-  blocos: number
-  fantasias: number
-  sons: number
-  eventos: string[]
-  simulacao: string[]
+  ext: string
+  tamanho: number
+  em: string
 }
 
-export interface Sb3Evidencias {
-  sprites: Sb3Sprite[]
-  totais: {
-    sprites: number
-    scripts: number
-    blocos: number
-    variaveis: number
-    listas: number
-    fantasias: number
-    sons: number
-    blocosProprios: number
-  }
-  eventos: string[]
+/** O vídeo não é copiado: guarda onde ele está (arquivo no computador ou link). */
+export interface VideoRef {
+  tipo: 'arquivo' | 'link'
+  endereco: string
+  nome: string
+  em: string
 }
 
 export interface Projeto {
@@ -72,15 +65,11 @@ export interface Projeto {
   nomeProjeto: string
   nomeEstudante: string
   nre: string
-  tipo: TipoProjeto
-  linkProjeto: string
-  sb3Nome: string
-  sb3Evidencias: Sb3Evidencias | null
-  sb3AnalisadoEm: string | null
   anoEscolar: number | null
-  subcategoria: Subcategoria
+  pdf: AnexoArquivo | null
+  ppt: AnexoArquivo | null
+  video: VideoRef | null
   status: StatusProjeto
-  rubricaId: string
   criadoPor: string
   criadoEm: string
 }
@@ -95,19 +84,41 @@ export interface NotaCriterio {
   justificativa: string
 }
 
+/** Correção de uma parte com a rubrica escolhida para ela. */
+export interface ParteAvaliacao {
+  rubricaId: string
+  notas: NotaCriterio[]
+}
+
 export interface Avaliacao {
   id: string
   projetoId: string
-  rubricaId: string
   status: StatusAvaliacao
   notaFinal: number | null
   resumo: string
   revisadoHumanamente: boolean
-  notas: NotaCriterio[]
+  partes: Partial<Record<Parte, ParteAvaliacao>>
+  /** Pontos de cada parte usados no último salvamento (o cenário daquele momento). */
+  distribuicao: Partial<Record<Parte, number>> | null
   criadoPor: string
   revisadoPor: string | null
   criadoEm: string
   atualizadoEm: string
+}
+
+/** Um cenário de arquivos presentes (ex.: "pdf+ppt") e quanto vale cada um. */
+export interface Cenario {
+  pontos: Partial<Record<Parte, number>>
+  /** false = segue os pesos (redistribuição proporcional); true = valores digitados. */
+  personalizado: boolean
+}
+
+export interface Configuracao {
+  /** Pontos de cada parte quando o projeto tem os três arquivos (somam 100). */
+  pesos: Record<Parte, number>
+  cenarios: Record<string, Cenario>
+  /** Rubrica usada em cada parte. */
+  rubricas: Partial<Record<Parte, string>>
 }
 
 export type AcaoHistorico = 'criada' | 'ia' | 'revisao_manual'
@@ -115,6 +126,8 @@ export type AcaoHistorico = 'criada' | 'ia' | 'revisao_manual'
 export interface RegistroHistorico {
   id: string
   avaliacaoId: string
+  /** Parte avaliada (na sugestão da IA). */
+  parte?: Parte
   /** Nome de quem fez (Configurações → seu nome). */
   usuarioId: string
   acao: AcaoHistorico

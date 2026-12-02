@@ -64,7 +64,7 @@ export function RubricaNova() {
             </div>
             {fonte === 'texto' ? (
               <Campo rotulo="Texto da rubrica" dica="Cole o texto da rubrica como está no regulamento: critérios, níveis, pontos e itens.">
-                {(p) => <AreaTexto {...p} rows={8} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={'Rubrica de Programação Scratch\nCritério 1: Tema e objetivo\nNível 0 (0 pts) ...\nNível 3 (15 pts) ...'} />}
+                {(p) => <AreaTexto {...p} rows={8} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={'Rubrica do trabalho escrito (PDF)\nCritério 1: Tema e objetivo\nNível 0 (0 pts) ...\nNível 3 (15 pts) ...'} />}
               </Campo>
             ) : (
               <Campo rotulo="Arquivo da rubrica" dica="PDF ou texto (.txt, .md, .csv) de até 10 MB. Para Word ou Excel, salve como PDF antes." erro={arquivo && arquivo.size > api.LIMITE_ARQUIVO_RUBRICA ? 'O arquivo passa de 10 MB' : null}>

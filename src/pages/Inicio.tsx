@@ -54,7 +54,7 @@ export function Inicio() {
             <h2 id="t-atalhos" className="mb-3 font-sans text-[15px] font-semibold">Atalhos</h2>
             <ul className="grid gap-3 md:grid-cols-3">
               {(
-                <Atalho para="/projetos/novo" icone={<Plus className="size-5" aria-hidden />} titulo="Cadastrar projeto" texto="Scratch (.sb3) ou GitHub, um a um ou por CSV." />
+                <Atalho para="/projetos/novo" icone={<Plus className="size-5" aria-hidden />} titulo="Cadastrar projeto" texto="Com PDF, apresentação e vídeo, um a um ou por lista em CSV." />
               )}
               <li>
                 <Link to="/avaliacoes" search={{ status: 'em_avaliacao' }}

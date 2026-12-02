@@ -1,5 +1,5 @@
 /** Ponte entre o app e o processo principal: só estas funções ficam visíveis em window.notamilho. */
-const { contextBridge, ipcRenderer } = require('electron')
+const { contextBridge, ipcRenderer, webUtils } = require('electron')
 
 const chamar = async (canal, ...args) => {
   try { return await ipcRenderer.invoke(canal, ...args) } catch (e) {
@@ -14,10 +14,14 @@ contextBridge.exposeInMainWorld('notamilho', {
   abrirPasta: () => chamar('pasta:abrir'),
   lerDados: () => chamar('dados:ler'),
   gravarDados: (json) => chamar('dados:gravar', json),
-  gravarSb3: (id, bytes) => chamar('sb3:gravar', id, bytes),
-  lerSb3: (id) => chamar('sb3:ler', id),
-  excluirSb3: (id) => chamar('sb3:excluir', id),
-  mostrarSb3: (id) => chamar('sb3:mostrar', id),
+  /** Caminho no disco de um arquivo escolhido no app (para copiar sem passar o conteúdo pela janela). */
+  caminhoDoArquivo: (arquivo) => webUtils.getPathForFile(arquivo),
+  copiarAnexo: (projetoId, tipo, origem) => chamar('anexo:copiar', projetoId, tipo, origem),
+  excluirAnexo: (projetoId, tipo) => chamar('anexo:excluir', projetoId, tipo),
+  excluirAnexosDoProjeto: (projetoId) => chamar('anexo:excluirProjeto', projetoId),
+  abrirAnexo: (projetoId, tipo) => chamar('anexo:abrir', projetoId, tipo),
+  mostrarAnexo: (projetoId, tipo) => chamar('anexo:mostrar', projetoId, tipo),
+  abrirVideo: (caminho) => chamar('video:abrir', caminho),
   exportarBackup: () => chamar('backup:exportar'),
   restaurarBackup: () => chamar('backup:restaurar'),
   iaTemChave: () => chamar('ia:temChave'),

@@ -8,26 +8,6 @@
  * pode ser contornado.
  */
 
-/* ---------------- Links ---------------- */
-
-/**
- * Aceita só endereços https de repositório em github.com
- * (https://github.com/usuario/projeto[/...]). Bloqueia javascript:, data:,
- * http:, outros hosts, usuário/senha na URL e portas.
- */
-export function linkGithubValido(bruto: string): boolean {
-  let u: URL
-  try { u = new URL(bruto.trim()) } catch { return false }
-  if (u.protocol !== 'https:' || u.hostname !== 'github.com' || u.port || u.username || u.password) return false
-  const partes = u.pathname.split('/').filter(Boolean)
-  return partes.length >= 2 && partes.slice(0, 2).every((p) => /^[A-Za-z0-9_.-]{1,100}$/.test(p))
-}
-
-/** Devolve o link só se ele for seguro para virar `href`; senão, `undefined`. */
-export function hrefSeguro(bruto: string | null | undefined): string | undefined {
-  return bruto && linkGithubValido(bruto) ? new URL(bruto.trim()).href : undefined
-}
-
 /* ---------------- Senhas ---------------- */
 
 export const SENHA_MIN = 8

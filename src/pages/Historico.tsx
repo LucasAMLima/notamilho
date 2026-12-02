@@ -4,6 +4,7 @@ import { Bot, FilePlus2, UserCheck } from 'lucide-react'
 import { useState } from 'react'
 import * as api from '@/lib/api'
 import { dataHora } from '@/lib/rotulos'
+import { NOMES_PARTE } from '@/lib/distribuicao'
 import type { AcaoHistorico } from '@/lib/types'
 import { Cabecalho, Cartao, Erro, EsqueletoLista, Vazio, classeBotao, cx, useTitulo } from '@/components/ui'
 import { fmtPontos } from '@/lib/nota'
@@ -44,7 +45,7 @@ export function Historico() {
                   {i < itens.length - 1 && <span className="absolute left-[19px] top-10 h-[calc(100%-40px)] w-px bg-cinza-200" aria-hidden />}
                   <span className={cx('grid size-10 shrink-0 place-items-center rounded-full', A.cor)}><A.icone className="size-5" aria-hidden /></span>
                   <div className="min-w-0 pt-1">
-                    <p className="font-semibold">{A.rotulo}{x.nota !== null && <> · nota <span className="num">{fmtPontos(x.nota)}</span></>}</p>
+                    <p className="font-semibold">{A.rotulo}{x.parte && ` · ${NOMES_PARTE[x.parte]}`}{x.nota !== null && x.acao !== 'ia' && <> · nota final <span className="num">{fmtPontos(x.nota)}</span></>}</p>
                     <p className="text-[14px] text-cinza-600"><time dateTime={x.em}>{dataHora(x.em)}</time> · {x.usuario}{x.modelo && ` · modelo ${x.modelo}`}</p>
                     {x.observacao && <p className="mt-1 text-[15px]">{x.observacao}</p>}
                   </div>

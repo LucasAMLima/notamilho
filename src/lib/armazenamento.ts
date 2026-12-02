@@ -11,10 +11,14 @@ export interface PonteNotamilho {
   abrirPasta(): Promise<void>
   lerDados(): Promise<string | null>
   gravarDados(json: string): Promise<void>
-  gravarSb3(id: string, bytes: Uint8Array): Promise<void>
-  lerSb3(id: string): Promise<Uint8Array | null>
-  excluirSb3(id: string): Promise<void>
-  mostrarSb3(id: string): Promise<void>
+  /** Caminho no disco de um arquivo escolhido na janela (vazio no navegador). */
+  caminhoDoArquivo(arquivo: File): string
+  copiarAnexo(projetoId: string, parte: 'pdf' | 'ppt', origem: string): Promise<{ nome: string; ext: string; tamanho: number }>
+  excluirAnexo(projetoId: string, parte: 'pdf' | 'ppt'): Promise<void>
+  excluirAnexosDoProjeto(projetoId: string): Promise<void>
+  abrirAnexo(projetoId: string, parte: 'pdf' | 'ppt'): Promise<void>
+  mostrarAnexo(projetoId: string, parte: 'pdf' | 'ppt'): Promise<void>
+  abrirVideo(caminho: string): Promise<void>
   exportarBackup(): Promise<string | null>
   restaurarBackup(): Promise<boolean>
   iaTemChave(): Promise<boolean>
@@ -32,7 +36,6 @@ declare global {
 export const noPrograma = typeof window !== 'undefined' && !!window.notamilho
 
 const CHAVE_TESTE = 'notamilho:dados-teste'
-const sb3Teste = new Map<string, Uint8Array>()
 const semPrograma = () => Promise.reject(new Error('Disponível só no programa instalado.'))
 
 /** Modo de teste no navegador: mesma interface, gravando no localStorage. */
@@ -42,10 +45,13 @@ const ponteNavegador: PonteNotamilho = {
   abrirPasta: semPrograma,
   lerDados: async () => { try { return localStorage.getItem(CHAVE_TESTE) } catch { return null } },
   gravarDados: async (json) => { try { localStorage.setItem(CHAVE_TESTE, json) } catch { /* cota cheia */ } },
-  gravarSb3: async (id, bytes) => { sb3Teste.set(id, bytes) },
-  lerSb3: async (id) => sb3Teste.get(id) ?? null,
-  excluirSb3: async (id) => { sb3Teste.delete(id) },
-  mostrarSb3: semPrograma,
+  caminhoDoArquivo: () => '',
+  copiarAnexo: semPrograma,
+  excluirAnexo: async () => {},
+  excluirAnexosDoProjeto: async () => {},
+  abrirAnexo: semPrograma,
+  mostrarAnexo: semPrograma,
+  abrirVideo: semPrograma,
   exportarBackup: semPrograma,
   restaurarBackup: semPrograma,
   iaTemChave: async () => false,
