@@ -25,6 +25,16 @@ contextBridge.exposeInMainWorld('notamilho', {
   exportarBackup: () => chamar('backup:exportar'),
   restaurarBackup: () => chamar('backup:restaurar'),
   iaTemChave: () => chamar('ia:temChave'),
+  iaModo: () => chamar('ia:modo'),
+  iaDefinirModo: (modo) => chamar('ia:definirModo', modo),
+  iaSituacaoClaudeCode: () => chamar('ia:situacaoClaudeCode'),
+  iaCancelar: () => chamar('ia:cancelar'),
+  /** Recebe as linhas de andamento do Claude Code; devolve a função que para de ouvir. */
+  aoProgressoIa: (fn) => {
+    const ouvinte = (_e, linha) => fn(linha)
+    ipcRenderer.on('ia:progresso', ouvinte)
+    return () => ipcRenderer.removeListener('ia:progresso', ouvinte)
+  },
   iaSalvarChave: (chave) => chamar('ia:salvarChave', chave),
   iaTestar: () => chamar('ia:testar'),
   iaAvaliar: (pedido) => chamar('ia:avaliar', pedido),

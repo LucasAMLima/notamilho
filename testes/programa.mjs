@@ -23,12 +23,15 @@ fs.writeFileSync(pptx, zipSync({ 'ppt/slides/slide1.xml': slide('Horta que conve
 const pptVelho = path.join(tmp, 'antigo.ppt')
 fs.writeFileSync(pptVelho, 'nao e pptx')
 
+const claudeFalso = path.resolve('testes/claude-falso.cjs')
+const logClaude = path.join(tmp, 'claude-pedido.json')
+
 let ok = 0
 const passo = (t) => { ok++; console.log('✓', t) }
 const erros = []
 
 async function abrir() {
-  const app = await electron.launch({ args: ['.', '--no-sandbox', ...(process.env.CI || process.platform === 'linux' ? ['--disable-gpu'] : [])], env: { ...process.env, NOTAMILHO_PERFIL: perfil } })
+  const app = await electron.launch({ args: ['.', '--no-sandbox', ...(process.env.CI || process.platform === 'linux' ? ['--disable-gpu'] : [])], env: { ...process.env, NOTAMILHO_PERFIL: perfil, NOTAMILHO_CLAUDE_JS: claudeFalso, NOTAMILHO_CLAUDE_LOG: logClaude } })
   // Diálogos nativos não dá para clicar: o teste responde por eles.
   await app.evaluate(({ dialog }, [p, b]) => {
     globalThis.__pasta = p
@@ -70,7 +73,7 @@ passo('rubrica criada do zero e salva')
 /* 3. Configurações: rubrica de cada parte e um cenário personalizado */
 const dados = () => JSON.parse(fs.readFileSync(path.join(pasta, 'notamilho-dados.json'), 'utf8'))
 await w.getByRole('link', { name: 'Configurações' }).first().click()
-for (const parte of ['PDF', 'Apresentação \\(PPT\\)', 'Vídeo']) await w.getByRole('combobox', { name: new RegExp(`^Rubrica do ${parte}`) }).selectOption({ index: 1 })
+for (const parte of ['do PDF', 'da Apresentação \\(PPT\\)', 'do Vídeo']) await w.getByRole('combobox', { name: new RegExp(`^Rubrica ${parte}`) }).selectOption({ index: 1 })
 const linhaPdfPpt = w.locator('tr[data-cenario="pdf+ppt"]')
 await linhaPdfPpt.getByRole('checkbox').check()
 await linhaPdfPpt.getByRole('textbox', { name: /^PDF/ }).fill('50')
@@ -83,6 +86,13 @@ if (cfg.pesos.pdf !== 30 || cfg.pesos.ppt !== 30 || cfg.pesos.video !== 40) thro
 if (cfg.cenarios['pdf+ppt']?.pontos.pdf !== 50 || cfg.cenarios['pdf+ppt']?.pontos.ppt !== 40) throw new Error('cenário não salvo: ' + JSON.stringify(cfg.cenarios))
 if (!cfg.rubricas.pdf || !cfg.rubricas.ppt || !cfg.rubricas.video) throw new Error('rubricas por parte não salvas')
 passo('configurações: rubrica por parte, pesos 30/30/40 e cenário PDF+PPT personalizado (50/40)')
+await w.getByTestId('situacao-claude-code').getByText('Instalado (versão 9.9.9)').waitFor()
+await w.getByTestId('situacao-claude-code').getByText('Conectado à sua conta Claude').waitFor()
+await w.getByRole('radio', { name: /Chave de API/ }).click()
+await w.getByText('sem chave').waitFor()
+await w.getByRole('radio', { name: /Plano Claude/ }).click()
+await w.getByTestId('situacao-claude-code').waitFor()
+passo('IA: plano Claude (Claude Code) é o padrão, detectado e conectado; dá para trocar para chave de API')
 
 /* 4. Projeto com PDF, PPT e vídeo por link */
 await w.getByRole('link', { name: 'Projetos' }).first().click()
@@ -111,8 +121,13 @@ await foto(w, '04-projeto')
 await w.getByRole('button', { name: 'Criar avaliação' }).first().click()
 await w.waitForURL(/revisar/)
 await w.getByRole('button', { name: 'Avaliar PDF com IA' }).click()
-await w.getByText(/Cadastre sua chave da IA/).first().waitFor()
-passo('IA sem chave: avisa para cadastrar em Configurações')
+await w.getByRole('log', { name: 'Andamento da correção' }).getByText('Nota entregue.').waitFor()
+await w.getByText(/Sugestão da IA aplicada no PDF/).first().waitFor()
+const pedido = JSON.parse(fs.readFileSync(logClaude, 'utf8'))
+if (!pedido.arquivos.includes('documento-1.pdf') || !pedido.args.includes('--json-schema') || !pedido.args.join(' ').includes('--tools Read')) throw new Error('pedido ao Claude Code inesperado: ' + JSON.stringify(pedido.args) + pedido.arquivos)
+if (/Ana Teste/.test(pedido.entrada)) throw new Error('nome do estudante foi no pedido')
+await foto(w, '05-console-claude-code')
+passo('Avaliar com IA pelo Claude Code: lê o PDF numa pasta temporária, mostra o andamento e aplica a nota')
 // Nível máximo em todos os critérios das três partes, pelo teclado
 await w.getByRole('heading', { name: 'Horta que conversa' }).click()
 for (let k = 0; k < 30 && !(await w.getByRole('heading', { name: 'Conclusão' }).isVisible()); k++) {

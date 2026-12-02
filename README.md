@@ -33,7 +33,12 @@ npm run build && node testes/programa.mjs   # teste de ponta a ponta do programa
 ```
 
 ### Correção com IA (opcional)
-Usa o Claude (Anthropic, modelo `claude-opus-5-5`) com a chave de API do próprio usuário, cadastrada em Configurações. A chave fica cifrada no computador (Electron `safeStorage`) e só o processo principal a usa (`electron/ia.cjs`). A IA corrige só o PDF e a apresentação, uma parte de cada vez, com a rubrica daquela parte: o PDF vai como documento; a apresentação .pptx/.odp vai como texto dos slides e das anotações (uma apresentação salva em PDF vai como documento). O vídeo nunca vai para a IA: é corrigido só pelo professor. A IA só sugere; a nota vale depois da revisão humana.
+Dois jeitos, escolhidos em Configurações:
+
+- **Plano Claude (Claude Code)**, o padrão: usa o plano Pro ou Max da pessoa, sem custo extra (gasta o limite de uso do plano). O Notamilho roda o Claude Code instalado no computador (`claude -p`, `electron/claudeCode.cjs`) numa pasta temporária com só a rubrica e a parte do projeto, só com a ferramenta de leitura (Read) liberada, sem MCP, plugins nem configurações do usuário, e recebe a nota em JSON validado pelo esquema (`--json-schema`). O andamento aparece num painel tipo console na tela de correção, com botão para cancelar. Instalação no Windows: `irm https://claude.ai/install.ps1 | iex` no PowerShell e depois `claude auth login`.
+- **Chave de API**: usa a API da Anthropic (modelo `claude-opus-5-5`) com a chave do usuário, cifrada no computador (Electron `safeStorage`), cobrada por uso.
+
+A IA corrige só o PDF e a apresentação, uma parte de cada vez, com a rubrica daquela parte: o PDF vai como documento; a apresentação .pptx/.odp vai como texto dos slides e das anotações. O vídeo nunca vai para a IA. A IA só sugere; a nota vale depois da revisão humana.
 
 ## Stack
 React 19 + TypeScript + Vite, TanStack Router (rotas com code splitting) e TanStack Query, Tailwind CSS 4, Radix (dialog e tabs), lucide-react, sonner (toasts), fflate (cópia de segurança em .zip e leitura do texto do .pptx).
@@ -42,7 +47,7 @@ React 19 + TypeScript + Vite, TanStack Router (rotas com code splitting) e TanSt
 
 | O quê | Onde |
 |---|---|
-| Processo principal: janela, pasta de dados, anexos, cópia de segurança, IA | `electron/main.cjs`, `electron/anexos.cjs`, `electron/backup.cjs`, `electron/ia.cjs` |
+| Processo principal: janela, pasta de dados, anexos, cópia de segurança, IA | `electron/main.cjs`, `electron/anexos.cjs`, `electron/backup.cjs`, `electron/ia.cjs`, `electron/claudeCode.cjs` |
 | Ponte entre o app e o processo principal | `electron/preload.cjs`, `src/lib/armazenamento.ts` |
 | Camada de dados e validações | `src/lib/api.ts` |
 | Primeira abertura e Configurações | `src/pages/PrimeiraAbertura.tsx`, `src/pages/Configuracoes.tsx` |

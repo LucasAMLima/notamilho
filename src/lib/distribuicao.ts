@@ -11,6 +11,9 @@ import { PARTES, type Cenario, type Configuracao, type NotaCriterio, type Parte,
  * - Nota de uma parte = (nota da rubrica ÷ máximo da rubrica) × pontos da parte.
  */
 export const NOMES_PARTE: Record<Parte, string> = { pdf: 'PDF', ppt: 'Apresentação (PPT)', video: 'Vídeo' }
+/** Com a preposição certa: "rubrica do PDF", "da apresentação", "no vídeo". */
+export const DA_PARTE: Record<Parte, string> = { pdf: 'do PDF', ppt: 'da Apresentação (PPT)', video: 'do Vídeo' }
+export const NA_PARTE: Record<Parte, string> = { pdf: 'no PDF', ppt: 'na Apresentação (PPT)', video: 'no Vídeo' }
 export const NOMES_CURTOS: Record<Parte, string> = { pdf: 'PDF', ppt: 'PPT', video: 'Vídeo' }
 /** Partes que a IA pode corrigir; o vídeo é só do professor. */
 export const PARTES_COM_IA: Parte[] = ['pdf', 'ppt']

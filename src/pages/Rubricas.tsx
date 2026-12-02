@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { Plus, ScrollText } from 'lucide-react'
 import * as api from '@/lib/api'
 import { Cabecalho, Cartao, Erro, Esqueleto, Selo, Vazio, classeBotao, useTitulo } from '@/components/ui'
-import { NOMES_PARTE } from '@/lib/distribuicao'
+import { NA_PARTE } from '@/lib/distribuicao'
 import { fmtPontos, maximoDaRubrica } from '@/lib/nota'
 
 export function Rubricas() {
@@ -28,7 +28,7 @@ export function Rubricas() {
                       <Selo tom={r.ativa ? 'sucesso' : 'neutro'}>{r.ativa ? 'Ativa' : 'Inativa'}</Selo>
                     </div>
                     <p className="mt-1 flex-1 text-cinza-600">{r.descricao || 'Sem descrição.'}</p>
-                    <p className="mt-2 text-[13px] text-cinza-600">{r.partes.length ? `Usada no ${r.partes.map((x) => NOMES_PARTE[x]).join(', no ')} (Configurações)` : 'Não está escolhida para nenhuma parte em Configurações.'}</p>
+                    <p className="mt-2 text-[13px] text-cinza-600">{r.partes.length ? `Usada ${r.partes.map((x) => NA_PARTE[x]).join(', ')} (Configurações)` : 'Não está escolhida para nenhuma parte em Configurações.'}</p>
                     <dl className="mt-4 grid grid-cols-4 gap-2 text-center">
                       {[['Versão', r.versao], ['Critérios', r.totalCriterios], ['Máximo', max], ['Avaliações', r.emUso]].map(([k, v]) => (
                         <div key={k} className="rounded-md bg-cinza-50 py-2"><dt className="text-[12px] text-cinza-600">{k}</dt><dd className="num text-[18px] font-semibold">{v}</dd></div>

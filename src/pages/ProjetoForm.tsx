@@ -4,7 +4,7 @@ import { FileText, FileUp, Link2, Presentation, Trash2, Video } from 'lucide-rea
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import * as api from '@/lib/api'
-import { statusProjeto, tamanho } from '@/lib/rotulos'
+import { anoTexto, statusProjeto, tamanho } from '@/lib/rotulos'
 import type { AnexoArquivo, StatusProjeto, VideoRef } from '@/lib/types'
 import { Botao, Cabecalho, Cartao, Campo, Dialogo, Entrada, Erro, EsqueletoLista, Selecao, cx, useTitulo } from '@/components/ui'
 
@@ -116,7 +116,7 @@ function ProjetoForm({ inicial }: { inicial?: api.ProjetoLinha }) {
             {(p) => (
               <Selecao {...p} value={v.anoEscolar} onChange={set('anoEscolar')}>
                 <option value="">Não informado</option>
-                {Array.from({ length: 12 }, (_, i) => i + 1).map((a) => <option key={a} value={a}>{a <= 9 ? `${a}º ano` : `${a - 9}ª série (ensino médio)`}</option>)}
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((a) => <option key={a} value={a}>{a <= 9 ? anoTexto(a) : `${anoTexto(a)} (ensino médio)`}</option>)}
               </Selecao>
             )}
           </Campo>

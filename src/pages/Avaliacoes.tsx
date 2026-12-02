@@ -5,7 +5,7 @@ import { useDeferredValue, useState } from 'react'
 import { toast } from 'sonner'
 import * as api from '@/lib/api'
 import { useFiltroUrl } from '@/lib/filtros'
-import { dataCurta, statusAvaliacao } from '@/lib/rotulos'
+import { anoTexto, dataCurta, statusAvaliacao } from '@/lib/rotulos'
 import type { StatusAvaliacao } from '@/lib/types'
 import { Botao, Cabecalho, CabecalhoOrdenavel, Cartao, Entrada, Erro, EsqueletoLista, Paginacao, Selecao, Selo, Vazio, useTitulo } from '@/components/ui'
 import { fmtPontos } from '@/lib/nota'
@@ -53,7 +53,7 @@ export function Avaliacoes() {
           <div><label htmlFor="fa-ano" className="sr-only">Ano escolar</label>
             <Selecao id="fa-ano" value={f.ano} onChange={(e) => definir({ ano: e.target.value, pagina: 1 })}>
               <option value="">Todos os anos</option>
-              {anos.data?.map((a) => <option key={a} value={a}>{a}º ano</option>)}
+              {anos.data?.map((a) => <option key={a} value={a}>{anoTexto(a)}</option>)}
             </Selecao></div>
         </div>
         {q.isPending ? <EsqueletoLista /> : q.isError ? <Erro erro={q.error} tentarDeNovo={() => q.refetch()} /> : q.data.total === 0 ? (
@@ -80,7 +80,7 @@ export function Avaliacoes() {
                   <tr key={a.id} className="border-t border-cinza-200 hover:bg-petroleo-50/40">
                     <td className="px-4 py-3">
                       <Link to="/projetos/$id" params={{ id: a.projetoId }} className="font-semibold hover:text-petroleo-700 hover:underline">{a.projetoNome}</Link>
-                      <div className="text-[13px] text-cinza-600">{a.estudante}{a.anoEscolar ? ` · ${a.anoEscolar}º ano` : ''}</div>
+                      <div className="text-[13px] text-cinza-600">{a.estudante}{a.anoEscolar ? ` · ${anoTexto(a.anoEscolar)}` : ''}</div>
                     </td>
                     <td className="px-4 py-3"><Selo tom={statusAvaliacao[a.status].tom}>{statusAvaliacao[a.status].rotulo}</Selo>{a.revisadoHumanamente && <div className="mt-1 text-[12px] text-sucesso-700">Revisada por pessoa</div>}</td>
                     <td className="hidden px-4 py-3 text-cinza-700 lg:table-cell">{a.arquivos}</td>
