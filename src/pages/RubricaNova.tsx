@@ -7,6 +7,7 @@ import * as api from '@/lib/api'
 import { ponte } from '@/lib/armazenamento'
 import { fmtPontos, maximoDaRubrica } from '@/lib/nota'
 import type { Rubrica } from '@/lib/types'
+import { ConsoleIa, useProgressoIa } from '@/components/projeto/ConsoleIa'
 import { AreaTexto, Botao, Cabecalho, Campo, Cartao, Entrada, cx, useTitulo } from '@/components/ui'
 
 export function RubricaNova() {
@@ -20,13 +21,15 @@ export function RubricaNova() {
   const [nome, setNome] = useState('')
   const [previa, setPrevia] = useState<Rubrica | null>(null)
   const [erro, setErro] = useState<string | null>(null)
-  const temChave = useQuery({ queryKey: ['ia-chave'], queryFn: () => ponte.iaTemChave() })
+  const temChave = useQuery({ queryKey: ['ia-disponivel'], queryFn: api.iaDisponivel })
+  const modoIa = useQuery({ queryKey: ['ia-modo'], queryFn: () => ponte.iaModo() })
 
   const extrair = useMutation({
     mutationFn: () => api.importarRubricaComIA(fonte === 'texto' ? { texto } : { arquivo: arquivo! }),
     onSuccess: (r) => { setPrevia(r); setErro(null) },
     onError: (e) => setErro(e instanceof Error ? e.message : 'Falha ao importar.'),
   })
+  const progresso = useProgressoIa(extrair.isPending)
   const criar = useMutation({
     mutationFn: (r: Rubrica) => api.salvarRubrica(r),
     onSuccess: (r) => { qc.invalidateQueries({ queryKey: ['rubricas'] }); toast.success('Rubrica criada.'); navegar({ to: '/rubricas/$id/editar', params: { id: r.id } }) },
@@ -73,12 +76,13 @@ export function RubricaNova() {
             )}
             {temChave.data === false && (
               <p className="rounded-md bg-sol-100 px-3 py-2 text-[14px] text-sol-900">
-                A importação usa a IA e precisa da sua chave da Anthropic. <Link to="/configuracoes" className="font-semibold underline">Cadastre em Configurações</Link> ou comece do zero.
+                A importação usa a IA: escolha o plano Claude (Claude Code) ou cadastre uma chave da Anthropic. <Link to="/configuracoes" className="font-semibold underline">Cadastre em Configurações</Link> ou comece do zero.
               </p>
             )}
             {erro && <p role="alert" className="text-[14px] font-medium text-erro-700">{erro}</p>}
             <div><Botao onClick={() => extrair.mutate()} carregando={extrair.isPending} disabled={fonte === 'texto' ? !texto.trim() || temChave.data === false : !arquivo || arquivo.size > api.LIMITE_ARQUIVO_RUBRICA || temChave.data === false}>
               <Sparkles className="size-4" aria-hidden />{extrair.isPending ? 'Lendo a rubrica…' : 'Extrair critérios'}</Botao></div>
+            {modoIa.data === 'claude-code' && <ConsoleIa linhas={progresso} rodando={extrair.isPending} />}
           </Cartao>
         )}
 

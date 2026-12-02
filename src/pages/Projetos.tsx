@@ -4,7 +4,7 @@ import { FolderPlus, Plus, Search } from 'lucide-react'
 import { useDeferredValue } from 'react'
 import * as api from '@/lib/api'
 import { useFiltroUrl } from '@/lib/filtros'
-import { dataCurta, statusProjeto } from '@/lib/rotulos'
+import { anoTexto, dataCurta, statusProjeto } from '@/lib/rotulos'
 import type { StatusProjeto } from '@/lib/types'
 import { Botao, Cabecalho, CabecalhoOrdenavel, Cartao, Entrada, Erro, EsqueletoLista, Paginacao, Selecao, Selo, Vazio, classeBotao, useTitulo } from '@/components/ui'
 import { fmtPontos } from '@/lib/nota'
@@ -41,7 +41,7 @@ export function Projetos() {
             <label htmlFor="f-ano" className="sr-only">Ano escolar</label>
             <Selecao id="f-ano" value={f.ano} onChange={(e) => definir({ ano: e.target.value, pagina: 1 })}>
               <option value="">Todos os anos</option>
-              {anos.data?.map((a) => <option key={a} value={a}>{a}º ano</option>)}
+              {anos.data?.map((a) => <option key={a} value={a}>{anoTexto(a)}</option>)}
             </Selecao>
           </div>
         </div>
@@ -71,7 +71,7 @@ export function Projetos() {
                       <Link to="/projetos/$id" params={{ id: p.id }} className="font-semibold text-tinta hover:text-petroleo-700 hover:underline">{p.nomeProjeto}</Link>
                       <div className="text-[13px] text-cinza-600">{p.nomeEstudante}{p.nre && ` · NRE ${p.nre}`}</div>
                     </td>
-                    <td className="px-4 py-3"><span className="whitespace-nowrap">{p.anoEscolar ? `${p.anoEscolar}º ano` : '—'}</span><div className="text-[13px] text-cinza-600">{p.arquivos}</div></td>
+                    <td className="px-4 py-3"><span className="whitespace-nowrap">{p.anoEscolar ? anoTexto(p.anoEscolar) : '—'}</span><div className="text-[13px] text-cinza-600">{p.arquivos}</div></td>
                     <td className="px-4 py-3"><Selo tom={statusProjeto[p.status].tom}>{statusProjeto[p.status].rotulo}</Selo></td>
                     <td className="px-4 py-3 text-[13px] text-cinza-700 hidden xl:table-cell">Cadastrou: {p.submetidoPor}<br />Avaliou: {p.avaliadoPor}</td>
                     <td className="num px-4 py-3 text-right text-[16px] font-semibold">{p.ultimaNota !== null ? fmtPontos(p.ultimaNota) : <span className="text-cinza-400">—</span>}</td>
@@ -86,7 +86,7 @@ export function Projetos() {
                   <Link to="/projetos/$id" params={{ id: p.id }} className="flex items-start justify-between gap-3 px-4 py-3.5 active:bg-petroleo-50">
                     <span className="min-w-0">
                       <span className="block font-semibold">{p.nomeProjeto}</span>
-                      <span className="block text-[13px] text-cinza-600">{p.nomeEstudante}{p.anoEscolar ? ` · ${p.anoEscolar}º ano` : ''} · {p.arquivos}</span>
+                      <span className="block text-[13px] text-cinza-600">{p.nomeEstudante}{p.anoEscolar ? ` · ${anoTexto(p.anoEscolar)}` : ''} · {p.arquivos}</span>
                       <Selo className="mt-2" tom={statusProjeto[p.status].tom}>{statusProjeto[p.status].rotulo}</Selo>
                     </span>
                     <span className="num shrink-0 text-xl font-semibold">{p.ultimaNota !== null ? fmtPontos(p.ultimaNota) : <span className="text-cinza-400">—</span>}</span>

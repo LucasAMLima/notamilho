@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import * as api from '@/lib/api'
-import { dataCurta, dataHora, statusProjeto } from '@/lib/rotulos'
+import { anoTexto, dataCurta, dataHora, statusProjeto } from '@/lib/rotulos'
 import { NOMES_CURTOS } from '@/lib/distribuicao'
 import type { Parte } from '@/lib/types'
 import { ArquivosDoProjeto } from '@/components/projeto/Arquivos'
@@ -55,7 +55,7 @@ export function ProjetoDetalhe() {
               <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-2.5 text-[15px]">
                 <dt className="text-cinza-600">Estudante</dt><dd>{p.nomeEstudante}</dd>
                 <dt className="text-cinza-600">NRE</dt><dd>{p.nre || '—'}</dd>
-                {p.anoEscolar && <><dt className="text-cinza-600">Ano escolar</dt><dd>{p.anoEscolar}º ano</dd></>}
+                {p.anoEscolar && <><dt className="text-cinza-600">Ano escolar</dt><dd>{anoTexto(p.anoEscolar)}</dd></>}
                 <dt className="text-cinza-600">Cadastrado por</dt><dd>{p.submetidoPor}, {dataCurta(p.criadoEm)}</dd>
                 <dt className="text-cinza-600">Última nota</dt><dd className="num font-semibold">{p.ultimaNota !== null ? fmtPontos(p.ultimaNota) : '—'}</dd>
               </dl>

@@ -4,12 +4,14 @@ import { AlertTriangle, Check, ChevronLeft, ChevronRight, History, Keyboard, Lig
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import * as api from '@/lib/api'
-import { NOMES_CURTOS, NOMES_PARTE, PARTES_COM_IA, calcularNotaFinal } from '@/lib/distribuicao'
+import { ponte } from '@/lib/armazenamento'
+import { NA_PARTE, NOMES_CURTOS, NOMES_PARTE, PARTES_COM_IA, calcularNotaFinal } from '@/lib/distribuicao'
 import { DESEMPATE_MAXIMO, criterioCompleto, fmtPontos, obrigatoriosFaltando, pontosDoCriterio, sugerirNivel } from '@/lib/nota'
 import { dataHora, statusProjeto } from '@/lib/rotulos'
 import type { Criterio, NotaCriterio, Parte } from '@/lib/types'
 import { AreaTexto, Botao, Caixa, Cabecalho, Campo, Cartao, Dialogo, Entrada, Erro, EsqueletoLista, Selo, classeBotao, cx, useTitulo } from '@/components/ui'
 import { ArquivosDoProjeto } from '@/components/projeto/Arquivos'
+import { ConsoleIa, useProgressoIa } from '@/components/projeto/ConsoleIa'
 
 const CONCLUSAO = '__conclusao'
 const chaveRascunho = (id: string) => `notamilho:rascunho:${id}`
@@ -99,10 +101,13 @@ function Editor({ dados }: { dados: Awaited<ReturnType<typeof api.obterAvaliacao
       if (r.resumo) setResumo((atual) => (atual.trim() ? `${atual.trim()}\n\n${NOMES_PARTE[parte]}: ${r.resumo}` : `${NOMES_PARTE[parte]}: ${r.resumo}`))
       setSujo(true)
       qc.invalidateQueries({ queryKey: ['historico', av.id] })
-      toast.success(`Sugestão da IA aplicada no ${NOMES_PARTE[parte]}. Confira cada critério antes de salvar.`)
+      toast.success(`Sugestão da IA aplicada ${NA_PARTE[parte]}. Confira cada critério antes de salvar.`)
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'A IA não respondeu.'),
   })
+  const progresso = useProgressoIa(ia.isPending)
+  const [consoleParte, setConsoleParte] = useState<Parte | null>(null)
+  const modoIa = useQuery({ queryKey: ['ia-modo'], queryFn: () => ponte.iaModo() })
   const salvar = useMutation({
     mutationFn: async (proxima: boolean) => {
       const n = await api.salvarRevisao(av.id, { partes: notas, resumo, situacao, observacao })
@@ -226,10 +231,12 @@ function Editor({ dados }: { dados: Awaited<ReturnType<typeof api.obterAvaliacao
                 </p>
               </div>
               {PARTES_COM_IA.includes(parteAtual.parte) ? (
-                <Botao variante="secundario" onClick={() => ia.mutate(parteAtual.parte)} carregando={ia.isPending && ia.variables === parteAtual.parte} disabled={ia.isPending}>
+                <Botao variante="secundario" onClick={() => { setConsoleParte(parteAtual.parte); ia.mutate(parteAtual.parte) }} carregando={ia.isPending && ia.variables === parteAtual.parte} disabled={ia.isPending}>
                   <Sparkles className="size-4" aria-hidden />{ia.isPending && ia.variables === parteAtual.parte ? 'Avaliando…' : `Avaliar ${NOMES_CURTOS[parteAtual.parte]} com IA`}
                 </Botao>
-              ) : (
+              ) : null}
+              {consoleParte === parteAtual.parte && modoIa.data === 'claude-code' && <ConsoleIa linhas={progresso} rodando={ia.isPending} titulo={`Claude Code · ${NOMES_CURTOS[parteAtual.parte]}`} />}
+              {!PARTES_COM_IA.includes(parteAtual.parte) && (
                 <p className="rounded-md bg-cinza-50 px-3 py-2 text-[14px] text-cinza-700">O vídeo é avaliado só pelo professor. Abra o vídeo acima e marque os critérios.</p>
               )}
             </Cartao>

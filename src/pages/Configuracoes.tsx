@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, FolderOpen, FolderSync, KeyRound, RotateCcw, Scale, Sparkles, Trash2, UserRound } from 'lucide-react'
+import { Archive, FolderOpen, FolderSync, RotateCcw, Scale, Sparkles, UserRound } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import * as api from '@/lib/api'
 import { noPrograma, ponte } from '@/lib/armazenamento'
 import { Botao, Cabecalho, Campo, Cartao, Dialogo, Entrada, useTitulo } from '@/components/ui'
 import { SecaoPontos } from '@/components/projeto/SecaoPontos'
+import { SecaoIa } from '@/components/projeto/SecaoIa'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Algo deu errado.')
 
@@ -65,19 +66,6 @@ export function Configuracoes() {
     onError: (e) => { setConfirmarRestaurar(false); toast.error(msg(e)) },
   })
 
-  /* IA */
-  const temChave = useQuery({ queryKey: ['ia-chave'], queryFn: () => ponte.iaTemChave() })
-  const [chave, setChave] = useState('')
-  const salvarChave = useMutation({
-    mutationFn: (c: string) => ponte.iaSalvarChave(c),
-    onSuccess: (tem) => { setChave(''); qc.invalidateQueries({ queryKey: ['ia-chave'] }); toast.success(tem ? 'Chave salva neste computador.' : 'Chave removida.') },
-    onError: (e) => toast.error(msg(e)),
-  })
-  const testar = useMutation({
-    mutationFn: () => ponte.iaTestar(),
-    onSuccess: () => toast.success('A IA respondeu. Está tudo certo com a chave.'),
-    onError: (e) => toast.error(msg(e)),
-  })
   const versao = useQuery({ queryKey: ['versao'], queryFn: () => ponte.versao() })
 
   return (
@@ -112,27 +100,8 @@ export function Configuracoes() {
         </Secao>
 
         <Secao icone={<Sparkles className="size-5" aria-hidden />} titulo="Correção com IA (opcional)"
-          texto={<>Usa o Claude, da Anthropic, com a sua própria chave de API. O uso é cobrado na sua conta da Anthropic. Sem chave, tudo funciona, só sem a sugestão automática.</>}>
-          <p className="mb-3 text-[14px]">
-            Situação: {temChave.data ? <strong className="text-sucesso-700">chave cadastrada</strong> : <strong>sem chave</strong>}
-          </p>
-          <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); salvarChave.mutate(chave) }}>
-            <Campo rotulo={temChave.data ? 'Trocar a chave' : 'Chave de API da Anthropic'} dica="Começa com sk-ant-. Crie em console.anthropic.com → API Keys." className="min-w-64 flex-1">
-              {(p) => <Entrada {...p} type="password" autoComplete="off" spellCheck={false} value={chave} onChange={(e) => setChave(e.target.value)} placeholder="sk-ant-…" />}
-            </Campo>
-            <Botao type="submit" disabled={!chave.trim() || !noPrograma} carregando={salvarChave.isPending}><KeyRound className="size-4" aria-hidden />Salvar chave</Botao>
-          </form>
-          {temChave.data && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Botao variante="secundario" carregando={testar.isPending} onClick={() => testar.mutate()}>Testar chave</Botao>
-              <Botao variante="fantasma" onClick={() => salvarChave.mutate('')}><Trash2 className="size-4" aria-hidden />Remover chave</Botao>
-            </div>
-          )}
-          <ul className="mt-4 list-disc space-y-1 pl-5 text-[13px] text-cinza-600">
-            <li>A chave fica guardada cifrada neste computador (não vai para a pasta de dados nem para as cópias de segurança).</li>
-            <li>Quando você pede a correção com IA, vão para a Anthropic só a rubrica e o conteúdo daquele projeto: o PDF, ou o texto dos slides da apresentação. O vídeo nunca é enviado. O programa não manda o nome do estudante à parte, mas ele pode aparecer dentro do PDF ou dos slides.</li>
-            <li>A IA só sugere: a nota vale depois que você confere e salva.</li>
-          </ul>
+          texto="Usa o Claude, da Anthropic. Sem IA, tudo funciona, só sem a sugestão automática.">
+          <SecaoIa />
         </Secao>
 
         <p className="text-[13px] text-cinza-600">Notamilho {versao.data ?? ''}</p>

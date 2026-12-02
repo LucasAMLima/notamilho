@@ -5,6 +5,10 @@
  * processo principal (`window.notamilho`, ver electron/preload.cjs).
  * Rodando no navegador (npm run dev), cai num modo de teste que usa o localStorage.
  */
+export type ModoIa = 'claude-code' | 'api'
+export interface SituacaoClaudeCode { instalado: boolean; logado: boolean; versao: string | null; caminho: string | null; metodo: string | null; erro?: string }
+export interface LinhaProgresso { tipo: 'info' | 'texto' | 'pensando' | 'ferramenta' | 'aviso' | 'ok'; texto: string }
+
 export interface PonteNotamilho {
   pastaAtual(): Promise<string | null>
   escolherPasta(): Promise<{ pasta: string; acao: 'abriu' | 'nova' | 'copiou' } | null>
@@ -22,6 +26,11 @@ export interface PonteNotamilho {
   exportarBackup(): Promise<string | null>
   restaurarBackup(): Promise<boolean>
   iaTemChave(): Promise<boolean>
+  iaModo(): Promise<ModoIa>
+  iaDefinirModo(modo: ModoIa): Promise<ModoIa>
+  iaSituacaoClaudeCode(): Promise<SituacaoClaudeCode>
+  iaCancelar(): Promise<void>
+  aoProgressoIa(fn: (linha: LinhaProgresso) => void): () => void
   iaSalvarChave(chave: string): Promise<boolean>
   iaTestar(): Promise<boolean>
   iaAvaliar(pedido: unknown): Promise<{ dados: unknown; modelo: string }>
@@ -55,6 +64,11 @@ const ponteNavegador: PonteNotamilho = {
   exportarBackup: semPrograma,
   restaurarBackup: semPrograma,
   iaTemChave: async () => false,
+  iaModo: async () => 'claude-code',
+  iaDefinirModo: async (m) => m,
+  iaSituacaoClaudeCode: async () => ({ instalado: false, logado: false, versao: null, caminho: null, metodo: null }),
+  iaCancelar: async () => {},
+  aoProgressoIa: () => () => {},
   iaSalvarChave: semPrograma,
   iaTestar: semPrograma,
   iaAvaliar: semPrograma,

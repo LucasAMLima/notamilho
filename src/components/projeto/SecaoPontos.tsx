@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import * as api from '@/lib/api'
-import { CENARIOS, NOMES_CURTOS, NOMES_PARTE, PARTES_COM_IA, cenarioPadrao, chaveCenario, configuracaoPadrao, problemaNaConfiguracao } from '@/lib/distribuicao'
+import { CENARIOS, DA_PARTE, NOMES_CURTOS, PARTES_COM_IA, cenarioPadrao, chaveCenario, configuracaoPadrao, problemaNaConfiguracao } from '@/lib/distribuicao'
 import { NOTA_MAXIMA, fmtPontos } from '@/lib/nota'
 import { PARTES, type Configuracao, type Parte } from '@/lib/types'
 import { Botao, Campo, Caixa, Entrada, Selecao, cx } from '@/components/ui'
@@ -61,7 +61,7 @@ export function SecaoPontos() {
         <p className="mb-3 text-[14px] text-cinza-600">A correção (do professor ou da IA) usa a rubrica escolhida para cada arquivo. A IA corrige PDF e PPT; o vídeo é só do professor.</p>
         <div className="grid gap-3 sm:grid-cols-3">
           {PARTES.map((p) => (
-            <Campo key={p} rotulo={`Rubrica do ${NOMES_PARTE[p]}`} dica={PARTES_COM_IA.includes(p) ? 'Professor ou IA' : 'Só o professor'}>
+            <Campo key={p} rotulo={`Rubrica ${DA_PARTE[p]}`} dica={PARTES_COM_IA.includes(p) ? 'Professor ou IA' : 'Só o professor'}>
               {(props) => (
                 <Selecao {...props} value={cfg.rubricas[p] ?? ''} onChange={(e) => mudarRubrica(p, e.target.value)}>
                   <option value="">Escolha…</option>

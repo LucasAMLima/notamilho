@@ -19,6 +19,9 @@ export function tamanho(bytes: number) {
   return `${(bytes / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
 }
 
+/** Ano escolar legível: 1º a 9º ano; 10 a 12 viram 1ª a 3ª série do ensino médio. */
+export const anoTexto = (a: number) => (a <= 9 ? `${a}º ano` : `${a - 9}ª série`)
+
 export const dataCurta = (iso: string) =>
   new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
 export const dataHora = (iso: string) =>

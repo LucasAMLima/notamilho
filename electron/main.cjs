@@ -15,6 +15,7 @@ const { CSP } = require('./csp.cjs')
 const ia = require('./ia.cjs')
 const backup = require('./backup.cjs')
 const anexos = require('./anexos.cjs')
+const claudeCode = require('./claudeCode.cjs')
 
 const ESQUEMA = 'app'
 const HOST = 'notamilho'
@@ -200,6 +201,17 @@ function registrarOperacoes() {
   })
 
   ipc('ia:temChave', () => !!config.chaveIa)
+  /** Jeito de usar a IA: 'claude-code' (plano Claude, padrão) ou 'api' (chave). */
+  const modoIa = () => (config.modoIa === 'api' ? 'api' : 'claude-code')
+  ipc('ia:modo', () => modoIa())
+  ipc('ia:definirModo', (modo) => {
+    if (modo !== 'api' && modo !== 'claude-code') throw new Error('Modo inválido.')
+    config.modoIa = modo
+    gravarConfig(config)
+    return modo
+  })
+  ipc('ia:situacaoClaudeCode', () => claudeCode.situacao())
+  ipc('ia:cancelar', () => claudeCode.cancelar())
   ipc('ia:salvarChave', (chave) => {
     const c = String(chave ?? '').trim()
     if (!c) { delete config.chaveIa; gravarConfig(config); return false }
@@ -213,12 +225,16 @@ function registrarOperacoes() {
     if (!config.chaveIa) throw new Error('Cadastre a chave da IA em Configurações para usar a correção automática.')
     return safeStorage.decryptString(Buffer.from(config.chaveIa, 'base64'))
   }
+  /** Caminho escolhido em Configurações; no Claude Code, o andamento vai para a janela. */
+  const via = () => (modoIa() === 'api'
+    ? { modo: 'api', chave: chaveIa() }
+    : { modo: 'claude-code', aoProgresso: (linha) => { if (janela && !janela.isDestroyed()) janela.webContents.send('ia:progresso', linha) } })
   ipc('ia:testar', async () => ia.testar(chaveIa()))
-  ipc('ia:avaliar', async (pedido) => ia.avaliar(chaveIa(), pedido, async (projetoId, parte) => {
+  ipc('ia:avaliar', async (pedido) => ia.avaliar(via(), pedido, async (projetoId, parte) => {
     const c = anexos.localizar(exigirPasta(), projetoId, parte)
     return c ? { ext: path.extname(c).slice(1).toLowerCase(), bytes: await fsp.readFile(c) } : null
   }))
-  ipc('ia:importarRubrica', async (pedido) => ia.importarRubrica(chaveIa(), pedido))
+  ipc('ia:importarRubrica', async (pedido) => ia.importarRubrica(via(), pedido))
 
   ipc('app:versao', () => app.getVersion())
 }

@@ -15,7 +15,7 @@ import { DESEMPATE_MAXIMO, NOTA_MAXIMA, calcularNota, fmtPontos, maximoDaRubrica
 import { celulaCsv, textoLimpo } from './seguranca'
 import { ponte } from './armazenamento'
 import {
-  NOMES_CURTOS, NOMES_PARTE, PARTES_COM_IA, calcularNotaFinal, configuracaoPadrao, partesPresentes, pontosDoCenario, problemaNaConfiguracao,
+  DA_PARTE, NA_PARTE, NOMES_CURTOS, NOMES_PARTE, PARTES_COM_IA, calcularNotaFinal, configuracaoPadrao, partesPresentes, pontosDoCenario, problemaNaConfiguracao,
   chaveCenario,
 } from './distribuicao'
 import {
@@ -280,7 +280,7 @@ async function aplicarAnexos(p: Projeto, anexos: AnexosEntrada, onProgresso?: (t
     try {
       const r = await ponte.copiarAnexo(p.id, parte, caminho)
       p[parte] = { nome: textoLimpo(r.nome, 200), ext: r.ext, tamanho: r.tamanho, em: agora() } satisfies AnexoArquivo
-    } catch (e) { throw new ErroApi(e instanceof Error ? e.message : `Não consegui copiar o ${NOMES_PARTE[parte]}.`) }
+    } catch (e) { throw new ErroApi(e instanceof Error ? e.message : `Não consegui copiar o arquivo ${DA_PARTE[parte]}.`) }
   }
   const v = anexos.video
   if (v === undefined) return
@@ -481,7 +481,7 @@ function prepararPartes(a: Avaliacao, p: Projeto) {
     if (atual && db.rubricas.some((r) => r.id === atual.rubricaId)) continue
     const rid = db.configuracao.rubricas[parte]
     const r = rid && db.rubricas.find((x) => x.id === rid)
-    if (!r) throw new ErroApi(`Escolha em Configurações a rubrica do ${NOMES_PARTE[parte]} antes de avaliar.`)
+    if (!r) throw new ErroApi(`Escolha em Configurações a rubrica ${DA_PARTE[parte]} antes de avaliar.`)
     a.partes[parte] = { rubricaId: r.id, notas: notasVazias(r) }
   }
 }
@@ -586,6 +586,11 @@ export async function salvarRevisao(id: string, e: RevisaoEntrada) {
   return nota
 }
 
+/** A IA está pronta para uso: plano Claude (Claude Code) escolhido, ou chave de API cadastrada. */
+export async function iaDisponivel() {
+  return (await ponte.iaModo()) === 'claude-code' || (await ponte.iaTemChave())
+}
+
 export interface IaCriterio { criterioId: string; nivel: number | null; itensAtendidos: string[]; zerado: boolean; notaDesempate: number | null; justificativa: string }
 
 /**
@@ -605,7 +610,7 @@ export async function avaliarComIA(id: string, parte: Parte): Promise<{ notas: N
   if (!p[parte]) throw new ErroApi(`Este projeto não tem ${NOMES_PARTE[parte]}.`)
   prepararPartes(a, p)
   const r = db.rubricas.find((x) => x.id === a.partes[parte]!.rubricaId)!
-  if (!(await ponte.iaTemChave())) throw new ErroApi('Cadastre sua chave da IA em Configurações para usar a correção automática.')
+  if (!(await iaDisponivel())) throw new ErroApi('Cadastre sua chave da IA em Configurações para usar a correção automática, ou escolha usar o plano Claude (Claude Code).')
   const resposta = await ponte.iaAvaliar({
     parte, rubrica: r, desempateMaximo: DESEMPATE_MAXIMO,
     projeto: { id: p.id, nomeProjeto: p.nomeProjeto, anoEscolar: p.anoEscolar },
@@ -627,7 +632,7 @@ export async function avaliarComIA(id: string, parte: Parte): Promise<{ notas: N
   })
   const notas = validarNotas(r, brutas)
   const n = calcularNota(r, notas)
-  db.historico.push({ id: novoId('h'), avaliacaoId: id, parte, usuarioId: u, acao: 'ia', modelo: textoLimpo(resposta.modelo, 80), nota: n.total, observacao: `Sugestão da IA para o ${NOMES_PARTE[parte]} (nota na rubrica: ${fmtPontos(n.total)} de ${fmtPontos(n.maximoTotal)}).`, em: agora() })
+  db.historico.push({ id: novoId('h'), avaliacaoId: id, parte, usuarioId: u, acao: 'ia', modelo: textoLimpo(resposta.modelo, 80), nota: n.total, observacao: `Sugestão da IA ${NA_PARTE[parte]} (nota na rubrica: ${fmtPontos(n.total)} de ${fmtPontos(n.maximoTotal)}).`, em: agora() })
   await persistir()
   return { notas, resumo: textoLimpo(String(dados?.resumo ?? ''), 8000) }
 }
@@ -708,7 +713,7 @@ interface IaRubrica {
  * Devolve um rascunho que o usuário confere e ajusta no editor antes de usar.
  */
 export async function importarRubricaComIA(entrada: { texto?: string; arquivo?: File }): Promise<Rubrica> {
-  if (!(await ponte.iaTemChave())) throw new ErroApi('Cadastre sua chave da IA em Configurações para importar com IA.')
+  if (!(await iaDisponivel())) throw new ErroApi('Cadastre sua chave da IA em Configurações para importar com IA, ou escolha usar o plano Claude (Claude Code).')
   const arq = entrada.arquivo
   if (arq && arq.size > LIMITE_ARQUIVO_RUBRICA) throw new ErroApi('O arquivo passa de 10 MB.')
   let pedido: { texto?: string; pdfBase64?: string; nomeArquivo?: string }
