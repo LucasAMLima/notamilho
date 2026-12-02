@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
-import { ExternalLink, FileArchive, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import * as api from '@/lib/api'
-import { dataCurta, dataHora, statusProjeto, subcategorias, tipos } from '@/lib/rotulos'
-import type { Sb3Evidencias } from '@/lib/types'
+import { dataCurta, dataHora, statusProjeto } from '@/lib/rotulos'
+import { NOMES_CURTOS } from '@/lib/distribuicao'
+import type { Parte } from '@/lib/types'
+import { ArquivosDoProjeto } from '@/components/projeto/Arquivos'
 import { Abas, Botao, Cabecalho, Cartao, Confirmar, Erro, EsqueletoLista, Selo, Vazio, classeBotao, useTitulo } from '@/components/ui'
-import { hrefSeguro } from '@/lib/seguranca'
 import { fmtPontos } from '@/lib/nota'
 
 export function ProjetoDetalhe() {
@@ -20,15 +21,10 @@ export function ProjetoDetalhe() {
     onSuccess: (aid) => { qc.invalidateQueries(); toast.success('Avaliação criada.'); navegar({ to: '/avaliacoes/$id/revisar', params: { id: aid } }) },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'Erro ao criar avaliação.'),
   })
-  const reanalisar = useMutation({
-    mutationFn: () => api.reanalisarSb3(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['projeto', id] }); toast.success('Análise atualizada.') },
-    onError: (e) => toast.error(e instanceof Error ? e.message : 'Erro ao reanalisar.'),
-  })
 
   if (q.isPending) return <EsqueletoLista linhas={8} />
   if (q.isError) return <Erro erro={q.error} tentarDeNovo={() => q.refetch()} />
-  const { projeto: p, avaliacoes } = q.data
+  const { projeto: p, avaliacoes, pontos } = q.data
   const av = avaliacoes[0]
   const editor = true
 
@@ -38,8 +34,7 @@ export function ProjetoDetalhe() {
         subtitulo={<span className="flex flex-wrap items-center gap-2">
           <span>{p.nomeEstudante}</span><span aria-hidden>·</span>
           <Selo tom={statusProjeto[p.status].tom}>{statusProjeto[p.status].rotulo}</Selo>
-          <Selo tom="neutro" ponto={false}>{tipos[p.tipo]}</Selo>
-          <Selo tom="neutro" ponto={false}>{subcategorias[p.subcategoria]}</Selo>
+          <Selo tom="neutro" ponto={false}>{p.arquivos}</Selo>
         </span>}
         acoes={editor && <>
           {av
@@ -61,30 +56,19 @@ export function ProjetoDetalhe() {
                 <dt className="text-cinza-600">Estudante</dt><dd>{p.nomeEstudante}</dd>
                 <dt className="text-cinza-600">NRE</dt><dd>{p.nre || '—'}</dd>
                 {p.anoEscolar && <><dt className="text-cinza-600">Ano escolar</dt><dd>{p.anoEscolar}º ano</dd></>}
-                <dt className="text-cinza-600">Rubrica</dt><dd>{p.rubricaNome}</dd>
-                <dt className="text-cinza-600">Enviado por</dt><dd>{p.submetidoPor}, {dataCurta(p.criadoEm)}</dd>
+                <dt className="text-cinza-600">Cadastrado por</dt><dd>{p.submetidoPor}, {dataCurta(p.criadoEm)}</dd>
                 <dt className="text-cinza-600">Última nota</dt><dd className="num font-semibold">{p.ultimaNota !== null ? fmtPontos(p.ultimaNota) : '—'}</dd>
               </dl>
             </Cartao>
             <Cartao className="p-5">
-              <h2 className="mb-3 font-sans text-[15px] font-semibold">{p.tipo === 'github' ? 'Repositório' : 'Arquivo'}</h2>
-              {p.tipo === 'github' && !hrefSeguro(p.linkProjeto) ? (
-                <p className="break-all text-cinza-600">{p.linkProjeto || '—'} <span className="text-[14px]">(link inválido, não aberto)</span></p>
-              ) : p.tipo === 'github' ? (
-                <a href={hrefSeguro(p.linkProjeto)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 break-all font-medium text-petroleo-700 hover:underline">
-                  {p.linkProjeto}<ExternalLink className="size-4 shrink-0" aria-hidden /><span className="sr-only">(abre em nova aba)</span>
-                </a>
-              ) : (
-                <p className="flex items-center gap-2"><FileArchive className="size-5 text-cinza-600" aria-hidden /><span className="font-medium break-all">{p.sb3Nome}</span></p>
-              )}
-              {p.sb3AnalisadoEm && <p className="mt-2 text-[14px] text-cinza-600">Analisado em {dataHora(p.sb3AnalisadoEm)}</p>}
+              <h2 className="mb-1 font-sans text-[15px] font-semibold">Arquivos</h2>
+              <p className="mb-3 text-[14px] text-cinza-600">{Object.keys(pontos).length
+                ? <>Distribuição dos 100 pontos neste projeto: {(Object.entries(pontos) as [Parte, number][]).map(([k, v]) => `${NOMES_CURTOS[k]} ${fmtPontos(v)}`).join(' · ')}.</>
+                : 'Nenhum arquivo anexado. Anexe na edição do projeto para poder avaliar.'}</p>
+              <ArquivosDoProjeto projeto={p} pontos={pontos} compacto />
             </Cartao>
           </div>
         ) },
-        ...(p.tipo === 'scratch' ? [{ id: 'analise', rotulo: 'Análise Scratch', conteudo: (
-          p.sb3Evidencias ? <AnaliseSb3 ev={p.sb3Evidencias} acao={editor && <Botao variante="secundario" tamanho="sm" carregando={reanalisar.isPending} onClick={() => reanalisar.mutate()}><RefreshCw className="size-4" aria-hidden />Reanalisar</Botao>} />
-            : <Cartao><Vazio titulo="Sem análise" texto="O arquivo ainda não foi analisado." acao={editor && <Botao onClick={() => reanalisar.mutate()} carregando={reanalisar.isPending}>Analisar agora</Botao>} /></Cartao>
-        ) }] : []),
         { id: 'avaliacao', rotulo: 'Avaliação', conteudo: (
           !av
             ? <Cartao><Vazio titulo="Ainda sem avaliação" texto="Cada projeto tem uma única avaliação. Crie a avaliação para começar a correção." acao={editor && <Botao onClick={() => nova.mutate()} carregando={nova.isPending}>Criar avaliação</Botao>} /></Cartao>
@@ -106,52 +90,5 @@ export function ProjetoDetalhe() {
         ) },
       ]} />
     </>
-  )
-}
-
-export function AnaliseSb3({ ev, acao, compacto }: { ev: Sb3Evidencias; acao?: React.ReactNode; compacto?: boolean }) {
-  const numeros: [string, number][] = [
-    ['Atores', ev.totais.sprites], ['Scripts', ev.totais.scripts], ['Blocos', ev.totais.blocos], ['Variáveis', ev.totais.variaveis],
-    ['Listas', ev.totais.listas], ['Fantasias', ev.totais.fantasias], ['Sons', ev.totais.sons], ['Blocos próprios', ev.totais.blocosProprios],
-  ]
-  return (
-    <div className="grid gap-4">
-      <Cartao className="p-5">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="font-sans text-[15px] font-semibold">Resumo da análise</h2>{acao}
-        </div>
-        <dl className={`grid gap-3 ${compacto ? 'grid-cols-3 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-4'}`}>
-          {numeros.map(([r, n]) => (
-            <div key={r} className="rounded-md bg-cinza-50 px-3 py-2.5"><dt className="text-[13px] text-cinza-600">{r}</dt><dd className="num text-[22px] font-semibold leading-tight">{n}</dd></div>
-          ))}
-        </dl>
-        {ev.eventos.length > 0 && (
-          <div className="mt-4"><p className="mb-1.5 text-[13px] font-medium text-cinza-600">Eventos usados</p>
-            <ul className="flex flex-wrap gap-1.5">{ev.eventos.map((e) => <li key={e}><Selo ponto={false}>{e}</Selo></li>)}</ul></div>
-        )}
-      </Cartao>
-      <Cartao>
-        <h2 className="border-b border-cinza-200 px-5 py-3 font-sans text-[15px] font-semibold">Atores e scripts</h2>
-        <ul className="divide-y divide-cinza-200">
-          {ev.sprites.map((s, i) => (
-            <li key={i}>
-              <details className="group">
-                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-5 py-2.5 hover:bg-cinza-50">
-                  <span className="font-medium">{s.nome}</span>
-                  <span className="text-[13px] text-cinza-600">{s.scripts} scripts · {s.blocos} blocos · {s.fantasias} fantasias · {s.sons} sons</span>
-                </summary>
-                <div className="px-5 pb-4 text-[14px]">
-                  {s.eventos.length > 0 && <p className="text-cinza-700"><span className="font-medium">Eventos:</span> {s.eventos.join('; ')}</p>}
-                  {s.simulacao.length > 0 && (
-                    <><p className="mt-2 font-medium">Simulação estática</p>
-                      <ul className="mt-1 list-disc pl-5 text-cinza-700">{s.simulacao.map((x, k) => <li key={k}>{x}</li>)}</ul></>
-                  )}
-                </div>
-              </details>
-            </li>
-          ))}
-        </ul>
-      </Cartao>
-    </div>
   )
 }

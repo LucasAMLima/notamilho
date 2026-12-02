@@ -1,22 +1,27 @@
 /**
  * Camada de dados do Notamilho (programa local).
  *
- * Os dados ficam num arquivo JSON na pasta escolhida pelo usuário, e os .sb3
- * numa subpasta dela (ver electron/main.cjs). Nada vai para servidor nenhum,
- * exceto o conteúdo do projeto enviado à IA quando o usuário pede a correção
- * automática com a própria chave.
+ * Os dados ficam num arquivo JSON na pasta escolhida pelo usuário, e as cópias
+ * do PDF e da apresentação de cada projeto numa subpasta dela (ver
+ * electron/anexos.cjs). O vídeo fica onde está: guardamos só o caminho ou o link.
+ * Nada vai para servidor nenhum, exceto a parte do projeto enviada à IA quando
+ * o usuário pede a correção automática com a própria chave.
  *
  * As validações abaixo continuam "de servidor": cada gravação confere tipos,
  * tamanhos e listas fechadas, porque o arquivo de dados pode ser editado à mão
  * ou vir de um backup.
  */
 import { DESEMPATE_MAXIMO, NOTA_MAXIMA, calcularNota, fmtPontos, maximoDaRubrica, redistribuirIgualmente } from './nota'
-import { analisarSb3 } from './sb3'
-import { celulaCsv, linkGithubValido, textoLimpo } from './seguranca'
+import { celulaCsv, textoLimpo } from './seguranca'
 import { ponte } from './armazenamento'
-import type {
-  Avaliacao, NotaCriterio, Pagina, Projeto, RegistroHistorico, Rubrica,
-  StatusAvaliacao, StatusProjeto, Subcategoria,
+import {
+  NOMES_CURTOS, NOMES_PARTE, PARTES_COM_IA, calcularNotaFinal, configuracaoPadrao, partesPresentes, pontosDoCenario, problemaNaConfiguracao,
+  chaveCenario,
+} from './distribuicao'
+import {
+  PARTES,
+  type AnexoArquivo, type Avaliacao, type Configuracao, type NotaCriterio, type Pagina, type Parte, type ParteAvaliacao, type Projeto,
+  type RegistroHistorico, type Rubrica, type StatusAvaliacao, type StatusProjeto, type VideoRef,
 } from './types'
 
 export interface DB {
@@ -27,8 +32,10 @@ export interface DB {
   avaliacoes: Avaliacao[]
   rubricas: Rubrica[]
   historico: RegistroHistorico[]
+  /** Pesos de PDF/PPT/vídeo, cenários e rubrica de cada parte. */
+  configuracao: Configuracao
 }
-const vazio = (): DB => ({ versao: 1, avaliador: '', projetos: [], avaliacoes: [], rubricas: [], historico: [] })
+const vazio = (): DB => ({ versao: 1, avaliador: '', projetos: [], avaliacoes: [], rubricas: [], historico: [], configuracao: configuracaoPadrao() })
 
 let db: DB = vazio()
 let carregado = false
@@ -39,7 +46,22 @@ function normalizar(bruto: unknown): DB {
   if (!j || typeof j !== 'object' || !Array.isArray(j.projetos) || !Array.isArray(j.avaliacoes) || !Array.isArray(j.rubricas) || !Array.isArray(j.historico)) {
     throw new ErroApi('O arquivo de dados desta pasta não é do Notamilho ou está corrompido.')
   }
-  return { versao: 1, avaliador: typeof j.avaliador === 'string' ? j.avaliador.slice(0, 120) : '', projetos: j.projetos, avaliacoes: j.avaliacoes, rubricas: j.rubricas, historico: j.historico }
+  const cfg = j.configuracao && typeof j.configuracao === 'object' ? j.configuracao : configuracaoPadrao()
+  const configuracao: Configuracao = {
+    pesos: { ...configuracaoPadrao().pesos, ...(cfg.pesos ?? {}) },
+    cenarios: cfg.cenarios && typeof cfg.cenarios === 'object' ? cfg.cenarios : {},
+    rubricas: cfg.rubricas && typeof cfg.rubricas === 'object' ? cfg.rubricas : {},
+  }
+  // Dados da versão com Scratch/GitHub: os projetos ficam, sem anexos; as avaliações antigas recomeçam por parte.
+  const projetos = (j.projetos as (Projeto & Record<string, unknown>)[]).map((p) => ({
+    id: p.id, nomeProjeto: p.nomeProjeto, nomeEstudante: p.nomeEstudante, nre: p.nre ?? '', anoEscolar: p.anoEscolar ?? null,
+    pdf: p.pdf ?? null, ppt: p.ppt ?? null, video: p.video ?? null, status: p.status, criadoPor: p.criadoPor, criadoEm: p.criadoEm,
+  }))
+  const avaliacoes = (j.avaliacoes as (Avaliacao & Record<string, unknown>)[]).map((a) => ({
+    ...a, partes: a.partes && typeof a.partes === 'object' ? a.partes : {}, distribuicao: a.distribuicao ?? null,
+  }))
+  for (const a of avaliacoes) { delete (a as Record<string, unknown>).rubricaId; delete (a as Record<string, unknown>).notas }
+  return { versao: 1, avaliador: typeof j.avaliador === 'string' ? j.avaliador.slice(0, 120) : '', projetos, avaliacoes, rubricas: j.rubricas, historico: j.historico, configuracao }
 }
 
 /** Lê os dados da pasta escolhida. Pasta nova: começa vazia e já cria o arquivo. */
@@ -86,6 +108,32 @@ export async function salvarAvaliador(nome: string) {
   await persistir()
 }
 
+export async function obterConfiguracao() {
+  return clone(db.configuracao)
+}
+export async function salvarConfiguracao(cfg: Configuracao) {
+  const nova: Configuracao = {
+    pesos: { pdf: Number(cfg.pesos.pdf), ppt: Number(cfg.pesos.ppt), video: Number(cfg.pesos.video) },
+    cenarios: {},
+    rubricas: {},
+  }
+  for (const [k, c] of Object.entries(cfg.cenarios ?? {})) {
+    if (!/^(pdf|ppt|video)(\+(ppt|video))*$/.test(k) || k === 'pdf+ppt+video' || !c?.personalizado) continue
+    const pontos: Partial<Record<Parte, number>> = {}
+    for (const p of k.split('+') as Parte[]) pontos[p] = Number(c.pontos?.[p] ?? 0)
+    nova.cenarios[k] = { personalizado: true, pontos }
+  }
+  for (const p of PARTES) {
+    const id = cfg.rubricas?.[p]
+    if (id && db.rubricas.some((r) => r.id === id)) nova.rubricas[p] = id
+  }
+  const problema = problemaNaConfiguracao(nova)
+  if (problema) throw new ErroApi(problema)
+  db.configuracao = nova
+  await persistir()
+  return clone(nova)
+}
+
 /* ---------------- Utilitários de lista ---------------- */
 
 export type Ordem = { campo: string; direcao: 'asc' | 'desc' }
@@ -126,25 +174,28 @@ export async function contadores() {
 export interface ProjetoLinha extends Projeto {
   submetidoPor: string
   avaliadoPor: string
-  rubricaNome: string
   ultimaNota: number | null
+  /** Arquivos presentes, ex.: "PDF + PPT" */
+  arquivos: string
 }
 function linhaProjeto(p: Projeto): ProjetoLinha {
   const avs = db.avaliacoes.filter((a) => a.projetoId === p.id).sort((a, b) => b.atualizadoEm.localeCompare(a.atualizadoEm))
   const ult = avs.find((a) => a.notaFinal !== null)
+  const presentes = partesPresentes(p)
   return {
     ...clone(p),
     submetidoPor: nomeUsuario(p.criadoPor),
     avaliadoPor: nomeUsuario(ult?.revisadoPor ?? ult?.criadoPor ?? null),
-    rubricaNome: db.rubricas.find((r) => r.id === p.rubricaId)?.nome ?? '—',
     ultimaNota: ult?.notaFinal ?? null,
+    arquivos: presentes.length ? presentes.map((x) => NOMES_CURTOS[x]).join(' + ') : 'Sem arquivos',
   }
 }
 
 export interface FiltroProjetos {
   busca?: string
   status?: StatusProjeto | ''
-  subcategoria?: Subcategoria | ''
+  /** Ano escolar como texto ("6"), ou '' para todos */
+  ano?: string
   pagina?: number
   ordem?: Ordem
 }
@@ -154,10 +205,14 @@ export async function listarProjetos(f: FiltroProjetos = {}): Promise<Pagina<Pro
     (p) =>
       (!q || normal(`${p.nomeProjeto} ${p.nomeEstudante} ${p.nre}`).includes(q)) &&
       (!f.status || p.status === f.status) &&
-      (!f.subcategoria || p.subcategoria === f.subcategoria),
+      (!f.ano || String(p.anoEscolar ?? '') === f.ano),
   ).map(linhaProjeto)
-  xs = ordenar(xs, f.ordem ?? { campo: 'criadoEm', direcao: 'desc' }, (x, c) => (c === 'ultimaNota' ? x.ultimaNota ?? -1 : String((x as unknown as Record<string, unknown>)[c] ?? '')))
+  xs = ordenar(xs, f.ordem ?? { campo: 'criadoEm', direcao: 'desc' }, (x, c) => (c === 'ultimaNota' ? x.ultimaNota ?? -1 : c === 'anoEscolar' ? x.anoEscolar ?? 0 : String((x as unknown as Record<string, unknown>)[c] ?? '')))
   return paginar(xs, f.pagina)
+}
+/** Anos escolares que aparecem nos projetos (para o filtro). */
+export async function anosEscolares() {
+  return [...new Set(db.projetos.map((p) => p.anoEscolar).filter((a): a is number => a !== null))].sort((a, b) => a - b)
 }
 
 export async function obterProjeto(id: string) {
@@ -167,10 +222,17 @@ export async function obterProjeto(id: string) {
     .filter((a) => a.projetoId === id)
     .sort((a, b) => b.atualizadoEm.localeCompare(a.atualizadoEm))
     .map((a) => ({ ...clone(a), avaliador: nomeUsuario(a.revisadoPor ?? a.criadoPor) }))
-  return { projeto: linhaProjeto(p), avaliacoes }
+  return { projeto: linhaProjeto(p), avaliacoes, pontos: pontosDoCenario(db.configuracao, partesPresentes(p)) }
 }
 
-export type ProjetoEntrada = Pick<Projeto, 'nomeProjeto' | 'nomeEstudante' | 'nre' | 'tipo' | 'linkProjeto' | 'anoEscolar' | 'subcategoria' | 'status' | 'rubricaId'>
+export type ProjetoEntrada = Pick<Projeto, 'nomeProjeto' | 'nomeEstudante' | 'nre' | 'anoEscolar' | 'status'>
+
+/** Mudanças nos arquivos pedidas no formulário: File novo, null para remover, undefined para manter. */
+export interface AnexosEntrada {
+  pdf?: File | null
+  ppt?: File | null
+  video?: { tipo: 'arquivo'; arquivo: File } | { tipo: 'link'; url: string } | null
+}
 
 /** Projetos podem repetir o nome (mesmo tema), mas não para o mesmo estudante. */
 function duplicado(nomeProjeto: string, nomeEstudante: string, excetoId?: string) {
@@ -178,101 +240,116 @@ function duplicado(nomeProjeto: string, nomeEstudante: string, excetoId?: string
 }
 
 const STATUS: StatusProjeto[] = ['pendente', 'em_avaliacao', 'aguardando_revisao', 'revisado', 'rejeitado']
-const SUBCATEGORIAS: Subcategoria[] = ['scratch_6_7', 'scratch_8_9', 'frontend']
+export const EXT_VIDEO = ['mp4', 'm4v', 'mov', 'webm', 'mkv', 'avi', 'wmv']
 
 /**
  * Validação "de servidor" do projeto: escolhe campo a campo (nada de gravar o
- * objeto recebido inteiro, que permitiria injetar criadoPor, id etc.),
- * confere tipos, tamanhos, listas fechadas e o link.
+ * objeto recebido inteiro, que permitiria injetar criadoPor, id etc.).
  */
 function validarProjeto(e: ProjetoEntrada): ProjetoEntrada {
-  const tipo = e.tipo === 'github' ? 'github' : e.tipo === 'scratch' ? 'scratch' : null
-  if (!tipo) throw new ErroApi('Tipo de projeto inválido.')
+  const ano = e.anoEscolar === null || e.anoEscolar === undefined || String(e.anoEscolar) === '' ? null : Number(e.anoEscolar)
   const v: ProjetoEntrada = {
     nomeProjeto: textoLimpo(e.nomeProjeto, 150),
     nomeEstudante: textoLimpo(e.nomeEstudante, 150),
     nre: textoLimpo(e.nre, 80),
-    tipo,
-    linkProjeto: tipo === 'github' ? textoLimpo(e.linkProjeto, 300) : '',
-    anoEscolar: tipo === 'scratch' ? Number(e.anoEscolar) : null,
-    subcategoria: e.subcategoria,
+    anoEscolar: ano,
     status: e.status,
-    rubricaId: String(e.rubricaId ?? ''),
   }
   if (!v.nomeProjeto || !v.nomeEstudante) throw new ErroApi('Preencha o nome do projeto e do estudante.')
-  if (tipo === 'github' && !linkGithubValido(v.linkProjeto)) throw new ErroApi('Use o endereço do repositório, como https://github.com/usuario/projeto')
-  if (tipo === 'scratch' && !(Number.isInteger(v.anoEscolar) && v.anoEscolar! >= 1 && v.anoEscolar! <= 12)) throw new ErroApi('Ano escolar inválido.')
-  if (!SUBCATEGORIAS.includes(v.subcategoria)) throw new ErroApi('Subcategoria inválida.')
+  if (ano !== null && !(Number.isInteger(ano) && ano >= 1 && ano <= 12)) throw new ErroApi('Ano escolar inválido.')
   if (!STATUS.includes(v.status)) throw new ErroApi('Status inválido.')
-  if (!db.rubricas.some((r) => r.id === v.rubricaId)) throw new ErroApi('Escolha uma rubrica válida.')
   return v
 }
 
-/** Copia o .sb3 para a pasta de dados (arquivos-sb3/<id>.sb3). */
-async function guardarSb3(id: string, arquivo: File, onProgresso?: (pct: number) => void) {
-  onProgresso?.(40)
-  try { await ponte.gravarSb3(id, new Uint8Array(await arquivo.arrayBuffer())) } catch (e) {
-    throw new ErroApi(`Não consegui copiar o .sb3 para a pasta de dados. ${e instanceof Error ? e.message : ''}`.trim())
-  }
-  onProgresso?.(100)
+/** Link de vídeo: só https, sem usuário/senha na URL. */
+export function linkVideoValido(bruto: string): boolean {
+  let u: URL
+  try { u = new URL(bruto.trim()) } catch { return false }
+  return u.protocol === 'https:' && !u.username && !u.password && u.hostname.includes('.')
 }
 
-export async function salvarProjeto(dados: ProjetoEntrada, arquivo: File | null, id?: string, onProgresso?: (pct: number) => void) {
+/** Copia PDF/PPT para a pasta de dados e grava a referência do vídeo. */
+async function aplicarAnexos(p: Projeto, anexos: AnexosEntrada, onProgresso?: (txt: string) => void) {
+  for (const parte of ['pdf', 'ppt'] as const) {
+    const a = anexos[parte]
+    if (a === undefined) continue
+    if (a === null) { await ponte.excluirAnexo(p.id, parte).catch(() => {}); p[parte] = null; continue }
+    const caminho = ponte.caminhoDoArquivo(a)
+    if (!caminho) throw new ErroApi('Não consegui ler o caminho do arquivo. Escolha o arquivo de novo.')
+    onProgresso?.(`Copiando ${NOMES_PARTE[parte]}…`)
+    try {
+      const r = await ponte.copiarAnexo(p.id, parte, caminho)
+      p[parte] = { nome: textoLimpo(r.nome, 200), ext: r.ext, tamanho: r.tamanho, em: agora() } satisfies AnexoArquivo
+    } catch (e) { throw new ErroApi(e instanceof Error ? e.message : `Não consegui copiar o ${NOMES_PARTE[parte]}.`) }
+  }
+  const v = anexos.video
+  if (v === undefined) return
+  if (v === null) { p.video = null; return }
+  if (v.tipo === 'link') {
+    if (!linkVideoValido(v.url)) throw new ErroApi('Use um link https, como https://youtu.be/… ou https://drive.google.com/…')
+    p.video = { tipo: 'link', endereco: new URL(v.url.trim()).href, nome: '', em: agora() } satisfies VideoRef
+  } else {
+    const caminho = ponte.caminhoDoArquivo(v.arquivo)
+    const ext = v.arquivo.name.split('.').pop()?.toLowerCase() ?? ''
+    if (!EXT_VIDEO.includes(ext)) throw new ErroApi(`Formato de vídeo não aceito. Use ${EXT_VIDEO.map((e) => `.${e}`).join(', ')}.`)
+    if (!caminho) throw new ErroApi('Não consegui ler o caminho do vídeo. Escolha o arquivo de novo.')
+    p.video = { tipo: 'arquivo', endereco: caminho, nome: textoLimpo(v.arquivo.name, 200), em: agora() } satisfies VideoRef
+  }
+}
+
+export async function salvarProjeto(dados: ProjetoEntrada, anexos: AnexosEntrada, id?: string, onProgresso?: (txt: string) => void) {
   const u = autor()
   const entrada = validarProjeto(dados)
   if (duplicado(entrada.nomeProjeto, entrada.nomeEstudante, id)) throw new ErroApi(`Já existe o projeto "${entrada.nomeProjeto}" de ${entrada.nomeEstudante}. Projetos com o mesmo nome precisam ser de estudantes diferentes.`)
-  if (arquivo) {
-    if (!arquivo.name.toLowerCase().endsWith('.sb3')) throw new ErroApi('Envie um arquivo .sb3.')
-    if (arquivo.size > 100 * 1024 * 1024) throw new ErroApi('O arquivo passa de 100 MB.')
-    if (arquivo.size < 22) throw new ErroApi('O arquivo .sb3 está vazio ou corrompido.')
-    onProgresso?.(10)
-  }
-  let evid = null
-  if (arquivo) {
-    try { evid = await analisarSb3(arquivo) } catch (err) { throw new ErroApi(err instanceof Error ? err.message : 'Não consegui analisar o .sb3.') }
-  }
   if (id) {
     const p = db.projetos.find((x) => x.id === id)
     if (!p) throw new ErroApi('Projeto não encontrado.')
     Object.assign(p, entrada)
+    const antes = chaveCenario(partesPresentes(p))
+    await aplicarAnexos(p, anexos, onProgresso)
     const av = db.avaliacoes.find((a) => a.projetoId === p.id)
-    if (av) av.status = p.status
-    if (arquivo) {
-      await guardarSb3(p.id, arquivo, onProgresso)
-      p.sb3Nome = textoLimpo(arquivo.name, 200); p.sb3Evidencias = evid; p.sb3AnalisadoEm = agora()
+    if (av) {
+      av.status = p.status
+      // Mudaram os arquivos presentes: a nota já dada passa a seguir o novo cenário de pontos.
+      if (av.notaFinal !== null && antes !== chaveCenario(partesPresentes(p))) recalcularNota(av, p)
     }
     await persistir()
     return clone(p)
   }
-  if (entrada.tipo === 'scratch' && !arquivo) throw new ErroApi('Envie o arquivo .sb3 do projeto.')
-  const p: Projeto = {
-    ...entrada,
-    id: novoId('p'),
-    sb3Nome: arquivo ? textoLimpo(arquivo.name, 200) : '',
-    sb3Evidencias: evid,
-    sb3AnalisadoEm: evid ? agora() : null,
-    criadoPor: u,
-    criadoEm: agora(),
-  }
-  if (arquivo) await guardarSb3(p.id, arquivo, onProgresso)
+  const p: Projeto = { ...entrada, id: novoId('p'), pdf: null, ppt: null, video: null, criadoPor: u, criadoEm: agora() }
+  await aplicarAnexos(p, anexos, onProgresso)
   db.projetos.unshift(p)
   await persistir()
   return clone(p)
 }
 
-export async function reanalisarSb3(id: string) {
-  const p = db.projetos.find((x) => x.id === id)
-  if (!p) throw new ErroApi('Projeto não encontrado.')
-  const bytes = await ponte.lerSb3(id)
-  if (!bytes) throw new ErroApi('O arquivo .sb3 deste projeto não está na pasta de dados. Envie o arquivo de novo na edição do projeto.')
-  p.sb3Evidencias = await analisarSb3(new File([bytes as BlobPart], p.sb3Nome || 'projeto.sb3'))
-  p.sb3AnalisadoEm = agora()
-  await persistir()
+/** Recalcula a nota com as notas já dadas, nos pontos do cenário atual (parte sem correção conta 0). */
+function recalcularNota(a: Avaliacao, p: Projeto) {
+  const presentes = partesPresentes(p)
+  const pontos = pontosDoCenario(db.configuracao, presentes)
+  const calculo = presentes.flatMap((parte) => {
+    const pa = a.partes[parte]
+    const r = pa && db.rubricas.find((x) => x.id === pa.rubricaId)
+    return pa && r ? [{ parte, rubrica: r, notas: pa.notas }] : []
+  })
+  a.distribuicao = pontos
+  a.notaFinal = presentes.length ? calcularNotaFinal(calculo, pontos).total : null
+  a.atualizadoEm = agora()
 }
 
-/** Mostra o .sb3 do projeto no Explorador de Arquivos. */
-export async function mostrarSb3(id: string) {
-  await ponte.mostrarSb3(id)
+/** Abre o PDF, a apresentação ou o vídeo no programa padrão do Windows. */
+export async function abrirAnexo(p: Pick<Projeto, 'id' | 'video'>, parte: Parte) {
+  if (parte === 'video') {
+    if (!p.video) throw new ErroApi('Este projeto não tem vídeo.')
+    if (p.video.tipo === 'link') { window.open(p.video.endereco, '_blank', 'noopener'); return }
+    await ponte.abrirVideo(p.video.endereco)
+    return
+  }
+  await ponte.abrirAnexo(p.id, parte)
+}
+
+export async function mostrarAnexo(projetoId: string, parte: 'pdf' | 'ppt') {
+  await ponte.mostrarAnexo(projetoId, parte)
 }
 
 export async function excluirProjeto(id: string) {
@@ -281,40 +358,39 @@ export async function excluirProjeto(id: string) {
   db.avaliacoes = db.avaliacoes.filter((a) => a.projetoId !== id)
   db.historico = db.historico.filter((h) => !avs.includes(h.avaliacaoId))
   await persistir()
-  await ponte.excluirSb3(id).catch(() => {})
+  await ponte.excluirAnexosDoProjeto(id).catch(() => {})
 }
 
-export interface LinhaCsv { nomeProjeto: string; nomeEstudante: string; linkProjeto: string; nre: string; erro?: string }
-/** Lê CSV de projetos GitHub. Detecta separador ; ou , como no original. */
+export interface LinhaCsv { nomeProjeto: string; nomeEstudante: string; nre: string; anoEscolar: string; erro?: string }
+/** Lê CSV com a lista de projetos (projeto, estudante, NRE e ano opcionais). Detecta separador ; ou ,. */
 export function lerCsvProjetos(texto: string): LinhaCsv[] {
   const linhas = texto.replace(/\r/g, '').split('\n').filter((l) => l.trim())
   if (!linhas.length) return []
   const sep = (linhas[0].match(/;/g)?.length ?? 0) >= (linhas[0].match(/,/g)?.length ?? 0) ? ';' : ','
   const cab = linhas[0].split(sep).map((c) => normal(c.trim().replace(/^"|"$/g, '')))
   const idx = (...nomes: string[]) => cab.findIndex((c) => nomes.some((n) => c.includes(n)))
-  const iP = idx('projeto'), iE = idx('estudante', 'aluno'), iL = idx('link', 'github', 'url'), iN = idx('nre')
+  const iP = idx('projeto'), iE = idx('estudante', 'aluno'), iN = idx('nre'), iA = idx('ano', 'serie')
   return linhas.slice(1).map((l) => {
     const c = l.split(sep).map((x) => x.trim().replace(/^"|"$/g, ''))
-    const linha: LinhaCsv = { nomeProjeto: c[iP] ?? '', nomeEstudante: c[iE] ?? '', linkProjeto: c[iL] ?? '', nre: iN >= 0 ? c[iN] ?? '' : '' }
+    const linha: LinhaCsv = { nomeProjeto: c[iP] ?? '', nomeEstudante: c[iE] ?? '', nre: iN >= 0 ? c[iN] ?? '' : '', anoEscolar: iA >= 0 ? (c[iA] ?? '').replace(/\D/g, '') : '' }
+    const ano = Number(linha.anoEscolar)
     if (!linha.nomeProjeto || !linha.nomeEstudante) linha.erro = 'Falta nome do projeto ou do estudante'
     else if (duplicado(linha.nomeProjeto, linha.nomeEstudante)) linha.erro = 'Já existe este projeto para este estudante'
-    else if (!linkGithubValido(linha.linkProjeto)) linha.erro = 'Link do GitHub inválido'
+    else if (linha.anoEscolar && !(ano >= 1 && ano <= 12)) linha.erro = 'Ano escolar inválido'
     return linha
   })
 }
-export async function importarCsvProjetos(linhas: LinhaCsv[], rubricaId: string) {
+export async function importarCsvProjetos(linhas: LinhaCsv[]) {
   const u = autor()
-  if (!db.rubricas.some((r) => r.id === rubricaId)) throw new ErroApi('Escolha a rubrica dos projetos importados.')
   if (linhas.length > 2000) throw new ErroApi('Importe no máximo 2.000 linhas por vez.')
-  // Revalida aqui: as linhas vêm do navegador e não são confiáveis.
+  // Revalida aqui: as linhas vêm da tela e não são confiáveis.
   const validas = linhas
-    .map((l) => ({ nomeProjeto: textoLimpo(l.nomeProjeto, 150), nomeEstudante: textoLimpo(l.nomeEstudante, 150), nre: textoLimpo(l.nre, 80), linkProjeto: textoLimpo(l.linkProjeto, 300) }))
-    .filter((l) => l.nomeProjeto && l.nomeEstudante && linkGithubValido(l.linkProjeto) && !duplicado(l.nomeProjeto, l.nomeEstudante))
+    .map((l) => ({ nomeProjeto: textoLimpo(l.nomeProjeto, 150), nomeEstudante: textoLimpo(l.nomeEstudante, 150), nre: textoLimpo(l.nre, 80), ano: Number(l.anoEscolar) || null }))
+    .filter((l) => l.nomeProjeto && l.nomeEstudante && !duplicado(l.nomeProjeto, l.nomeEstudante) && (l.ano === null || (l.ano >= 1 && l.ano <= 12)))
   for (const l of validas) {
     db.projetos.unshift({
-      id: novoId('p'), nomeProjeto: l.nomeProjeto, nomeEstudante: l.nomeEstudante, nre: l.nre, tipo: 'github',
-      linkProjeto: l.linkProjeto, sb3Nome: '', sb3Evidencias: null, sb3AnalisadoEm: null, anoEscolar: null,
-      subcategoria: 'frontend', status: 'pendente', rubricaId, criadoPor: u, criadoEm: agora(),
+      id: novoId('p'), nomeProjeto: l.nomeProjeto, nomeEstudante: l.nomeEstudante, nre: l.nre, anoEscolar: l.ano,
+      pdf: null, ppt: null, video: null, status: 'pendente', criadoPor: u, criadoEm: agora(),
     })
   }
   await persistir()
@@ -326,8 +402,8 @@ export async function importarCsvProjetos(linhas: LinhaCsv[], rubricaId: string)
 export interface AvaliacaoLinha extends Avaliacao {
   projetoNome: string
   estudante: string
-  subcategoria: Subcategoria
-  rubricaNome: string
+  anoEscolar: number | null
+  arquivos: string
   avaliador: string
 }
 function linhaAvaliacao(a: Avaliacao): AvaliacaoLinha {
@@ -336,16 +412,15 @@ function linhaAvaliacao(a: Avaliacao): AvaliacaoLinha {
     ...clone(a),
     projetoNome: p?.nomeProjeto ?? '—',
     estudante: p?.nomeEstudante ?? '—',
-    subcategoria: p?.subcategoria ?? 'frontend',
-    rubricaNome: db.rubricas.find((r) => r.id === a.rubricaId)?.nome ?? '—',
+    anoEscolar: p?.anoEscolar ?? null,
+    arquivos: p ? linhaProjeto(p).arquivos : '—',
     avaliador: nomeUsuario(a.revisadoPor ?? a.criadoPor),
   }
 }
 export interface FiltroAvaliacoes {
   busca?: string
   status?: StatusAvaliacao | ''
-  subcategoria?: Subcategoria | ''
-  rubricaId?: string
+  ano?: string
   pagina?: number
   ordem?: Ordem
 }
@@ -355,8 +430,7 @@ function filtrarAvaliacoes(f: FiltroAvaliacoes) {
     (a) =>
       (!q || normal(`${a.projetoNome} ${a.estudante}`).includes(q)) &&
       (!f.status || a.status === f.status) &&
-      (!f.subcategoria || a.subcategoria === f.subcategoria) &&
-      (!f.rubricaId || a.rubricaId === f.rubricaId),
+      (!f.ano || String(a.anoEscolar ?? '') === f.ano),
   )
   return ordenar(xs, f.ordem ?? { campo: 'atualizadoEm', direcao: 'desc' }, (x, c) => (c === 'notaFinal' ? x.notaFinal ?? -1 : String((x as unknown as Record<string, unknown>)[c] ?? '')))
 }
@@ -364,40 +438,68 @@ export async function listarAvaliacoes(f: FiltroAvaliacoes = {}) {
   return paginar(filtrarAvaliacoes(f), f.pagina)
 }
 
-/** CSV no formato da planilha oficial: critérios com nível de 0 a 3 e nota final. */
+/** CSV para planilha: pontos de cada parte, nota final e situação. */
 export async function exportarCsv(f: FiltroAvaliacoes) {
   const xs = filtrarAvaliacoes(f)
-  const rubs = db.rubricas.filter((r) => xs.some((a) => a.rubricaId === r.id))
-  const crits = rubs.flatMap((r) => r.criterios)
   const esc = celulaCsv
-  const cab = ['Projeto', 'Estudante', 'NRE', 'Subcategoria', 'Rubrica', ...crits.map((c) => c.nome), 'Nota final', 'Status']
+  const cab = ['Projeto', 'Estudante', 'NRE', 'Ano', 'Arquivos', 'PDF', 'PPT', 'Vídeo', 'Nota final', 'Status', 'Avaliador']
   const linhas = xs.map((a) => {
     const p = db.projetos.find((x) => x.id === a.projetoId)
+    const partes = notaPorParte(a)
+    const pts = (k: Parte) => (partes[k] === undefined ? '' : fmtPontos(partes[k]!))
     return [
-      a.projetoNome, a.estudante, p?.nre ?? '', a.subcategoria, a.rubricaNome,
-      ...crits.map((c) => {
-        const n = a.notas.find((x) => x.criterioId === c.id)
-        if (!n) return ''
-        if (c.desempate) return n.notaLivre === null ? '' : fmtPontos(n.notaLivre)
-        if (n.zerado) return 0
-        return c.niveis.find((l) => l.id === n.nivelId)?.nivel ?? ''
-      }),
-      a.notaFinal === null ? '' : fmtPontos(a.notaFinal), a.status,
+      a.projetoNome, a.estudante, p?.nre ?? '', a.anoEscolar ?? '', a.arquivos, pts('pdf'), pts('ppt'), pts('video'),
+      a.notaFinal === null ? '' : fmtPontos(a.notaFinal), a.status, a.avaliador,
     ].map(esc).join(';')
   })
   return '﻿' + [cab.map(esc).join(';'), ...linhas].join('\n')
 }
 
-export async function obterAvaliacao(id: string) {
-  const a = db.avaliacoes.find((x) => x.id === id)
-  if (!a) throw new ErroApi('Avaliação não encontrada.')
-  const projeto = db.projetos.find((p) => p.id === a.projetoId)!
-  const rubrica = db.rubricas.find((r) => r.id === a.rubricaId)!
-  return { avaliacao: linhaAvaliacao(a), projeto: clone(projeto), rubrica: clone(rubrica) }
+/** Pontos de cada parte segundo o último salvamento. */
+function notaPorParte(a: Avaliacao): Partial<Record<Parte, number>> {
+  if (!a.distribuicao) return {}
+  const ps = (Object.keys(a.distribuicao) as Parte[]).flatMap((parte) => {
+    const pa = a.partes[parte]
+    const r = pa && db.rubricas.find((x) => x.id === pa.rubricaId)
+    return pa && r ? [{ parte, rubrica: r, notas: pa.notas }] : []
+  })
+  const res = calcularNotaFinal(ps, a.distribuicao)
+  return Object.fromEntries(res.porParte.map((x) => [x.parte, x.pontos]))
 }
 
 function notasVazias(r: Rubrica): NotaCriterio[] {
   return r.criterios.map((c) => ({ criterioId: c.id, nivelId: null, itensMarcados: [], zerado: false, notaLivre: null, justificativa: '' }))
+}
+
+/**
+ * Garante uma parte na avaliação para cada arquivo presente no projeto, com a
+ * rubrica configurada para ela. Parte já corrigida mantém a sua rubrica.
+ */
+function prepararPartes(a: Avaliacao, p: Projeto) {
+  for (const parte of partesPresentes(p)) {
+    const atual = a.partes[parte]
+    if (atual && db.rubricas.some((r) => r.id === atual.rubricaId)) continue
+    const rid = db.configuracao.rubricas[parte]
+    const r = rid && db.rubricas.find((x) => x.id === rid)
+    if (!r) throw new ErroApi(`Escolha em Configurações a rubrica do ${NOMES_PARTE[parte]} antes de avaliar.`)
+    a.partes[parte] = { rubricaId: r.id, notas: notasVazias(r) }
+  }
+}
+
+export async function obterAvaliacao(id: string) {
+  const a = db.avaliacoes.find((x) => x.id === id)
+  if (!a) throw new ErroApi('Avaliação não encontrada.')
+  const projeto = db.projetos.find((p) => p.id === a.projetoId)
+  if (!projeto) throw new ErroApi('Projeto não encontrado.')
+  const presentes = partesPresentes(projeto)
+  if (!presentes.length) throw new ErroApi('Este projeto ainda não tem PDF, apresentação nem vídeo. Anexe os arquivos na edição do projeto.')
+  const copia = clone(a)
+  prepararPartes(copia, projeto)
+  const partes = presentes.map((parte) => {
+    const pa = copia.partes[parte]!
+    return { parte, rubrica: clone(db.rubricas.find((r) => r.id === pa.rubricaId)!), notas: pa.notas }
+  })
+  return { avaliacao: linhaAvaliacao(copia), projeto: clone(projeto), partes, pontos: pontosDoCenario(db.configuracao, presentes) }
 }
 
 export async function criarAvaliacao(projetoId: string) {
@@ -406,12 +508,12 @@ export async function criarAvaliacao(projetoId: string) {
   if (!p) throw new ErroApi('Projeto não encontrado.')
   const existente = db.avaliacoes.find((a) => a.projetoId === projetoId)
   if (existente) throw new ErroApi('Este projeto já tem avaliação. Cada projeto tem uma só.')
-  const r = db.rubricas.find((x) => x.id === p.rubricaId)
-  if (!r) throw new ErroApi('O projeto não tem rubrica definida.')
+  if (!partesPresentes(p).length) throw new ErroApi('Anexe ao menos um arquivo (PDF, apresentação ou vídeo) antes de avaliar.')
   const a: Avaliacao = {
-    id: novoId('a'), projetoId, rubricaId: r.id, status: 'em_avaliacao', notaFinal: null, resumo: '',
-    revisadoHumanamente: false, notas: notasVazias(r), criadoPor: u, revisadoPor: null, criadoEm: agora(), atualizadoEm: agora(),
+    id: novoId('a'), projetoId, status: 'em_avaliacao', notaFinal: null, resumo: '', revisadoHumanamente: false,
+    partes: {}, distribuicao: null, criadoPor: u, revisadoPor: null, criadoEm: agora(), atualizadoEm: agora(),
   }
+  prepararPartes(a, p)
   db.avaliacoes.push(a)
   p.status = 'em_avaliacao'
   db.historico.push({ id: novoId('h'), avaliacaoId: a.id, usuarioId: u, acao: 'criada', modelo: null, nota: null, observacao: '', em: agora() })
@@ -421,7 +523,7 @@ export async function criarAvaliacao(projetoId: string) {
 
 export type Situacao = 'aguardando_revisao' | 'revisado' | 'rejeitado'
 export interface RevisaoEntrada {
-  notas: NotaCriterio[]
+  partes: Partial<Record<Parte, NotaCriterio[]>>
   resumo: string
   situacao: Situacao
   observacao: string
@@ -457,17 +559,28 @@ export async function salvarRevisao(id: string, e: RevisaoEntrada) {
   const u = autor()
   const a = db.avaliacoes.find((x) => x.id === id)
   if (!a) throw new ErroApi('Avaliação não encontrada.')
-  const r = db.rubricas.find((x) => x.id === a.rubricaId)!
+  const p = db.projetos.find((x) => x.id === a.projetoId)
+  if (!p) throw new ErroApi('Projeto não encontrado.')
   if (!SITUACOES.includes(e.situacao)) throw new ErroApi('Situação inválida.')
-  const notas = validarNotas(r, e.notas)
-  const nota = calcularNota(r, notas)
+  prepararPartes(a, p)
+  const presentes = partesPresentes(p)
+  const partes: Partial<Record<Parte, ParteAvaliacao>> = { ...a.partes }
+  const calculo: { parte: Parte; rubrica: Rubrica; notas: NotaCriterio[] }[] = []
+  for (const parte of presentes) {
+    const pa = a.partes[parte]!
+    const r = db.rubricas.find((x) => x.id === pa.rubricaId)!
+    const notas = e.partes[parte] ? validarNotas(r, e.partes[parte]!) : pa.notas
+    partes[parte] = { rubricaId: r.id, notas }
+    calculo.push({ parte, rubrica: r, notas })
+  }
+  const pontos = pontosDoCenario(db.configuracao, presentes)
+  const nota = calcularNotaFinal(calculo, pontos)
   const humano = e.situacao !== 'aguardando_revisao'
   Object.assign(a, {
-    notas, resumo: textoLimpo(e.resumo, 8000), status: e.situacao, revisadoHumanamente: humano,
+    partes, distribuicao: pontos, resumo: textoLimpo(e.resumo, 8000), status: e.situacao, revisadoHumanamente: humano,
     notaFinal: nota.total, revisadoPor: humano ? u : a.revisadoPor, atualizadoEm: agora(),
   })
-  const p = db.projetos.find((x) => x.id === a.projetoId)
-  if (p) p.status = e.situacao
+  p.status = e.situacao
   db.historico.push({ id: novoId('h'), avaliacaoId: id, usuarioId: u, acao: 'revisao_manual', modelo: null, nota: nota.total, observacao: textoLimpo(e.observacao, 2000), em: agora() })
   await persistir()
   return nota
@@ -476,22 +589,26 @@ export async function salvarRevisao(id: string, e: RevisaoEntrada) {
 export interface IaCriterio { criterioId: string; nivel: number | null; itensAtendidos: string[]; zerado: boolean; notaDesempate: number | null; justificativa: string }
 
 /**
- * Correção automática com a IA (Claude), usando a chave cadastrada em Configurações.
- * O processo principal lê o .sb3 da pasta (ou baixa o repositório público do GitHub),
- * manda para a IA junto com a rubrica e devolve um nível por critério.
+ * Correção automática de uma parte (PDF ou apresentação) com a IA (Claude),
+ * usando a chave cadastrada em Configurações. O processo principal lê o
+ * arquivo da pasta de dados e manda para a IA junto com a rubrica da parte.
  * A resposta é conferida aqui contra a rubrica antes de virar sugestão na tela.
+ * O vídeo não passa pela IA: é avaliado só pelo professor.
  */
-export async function avaliarComIA(id: string): Promise<{ notas: NotaCriterio[]; resumo: string }> {
+export async function avaliarComIA(id: string, parte: Parte): Promise<{ notas: NotaCriterio[]; resumo: string }> {
   const u = autor()
+  if (!PARTES_COM_IA.includes(parte)) throw new ErroApi('O vídeo é avaliado só pelo professor.')
   const a = db.avaliacoes.find((x) => x.id === id)
   if (!a) throw new ErroApi('Avaliação não encontrada.')
-  const r = db.rubricas.find((x) => x.id === a.rubricaId)
   const p = db.projetos.find((x) => x.id === a.projetoId)
-  if (!r || !p) throw new ErroApi('Projeto ou rubrica não encontrados.')
+  if (!p) throw new ErroApi('Projeto não encontrado.')
+  if (!p[parte]) throw new ErroApi(`Este projeto não tem ${NOMES_PARTE[parte]}.`)
+  prepararPartes(a, p)
+  const r = db.rubricas.find((x) => x.id === a.partes[parte]!.rubricaId)!
   if (!(await ponte.iaTemChave())) throw new ErroApi('Cadastre sua chave da IA em Configurações para usar a correção automática.')
   const resposta = await ponte.iaAvaliar({
-    rubrica: r, desempateMaximo: DESEMPATE_MAXIMO,
-    projeto: { id: p.id, nomeProjeto: p.nomeProjeto, tipo: p.tipo, anoEscolar: p.anoEscolar, linkProjeto: p.linkProjeto },
+    parte, rubrica: r, desempateMaximo: DESEMPATE_MAXIMO,
+    projeto: { id: p.id, nomeProjeto: p.nomeProjeto, anoEscolar: p.anoEscolar },
   })
   const dados = resposta.dados as { resumo?: unknown; criterios?: IaCriterio[] }
   const porCriterio = new Map((Array.isArray(dados?.criterios) ? dados.criterios : []).map((c) => [c.criterioId, c]))
@@ -509,8 +626,8 @@ export async function avaliarComIA(id: string): Promise<{ notas: NotaCriterio[];
     }
   })
   const notas = validarNotas(r, brutas)
-  const total = calcularNota(r, notas).total
-  db.historico.push({ id: novoId('h'), avaliacaoId: id, usuarioId: u, acao: 'ia', modelo: textoLimpo(resposta.modelo, 80), nota: total, observacao: 'Sugestão da IA por critério.', em: agora() })
+  const n = calcularNota(r, notas)
+  db.historico.push({ id: novoId('h'), avaliacaoId: id, parte, usuarioId: u, acao: 'ia', modelo: textoLimpo(resposta.modelo, 80), nota: n.total, observacao: `Sugestão da IA para o ${NOMES_PARTE[parte]} (nota na rubrica: ${fmtPontos(n.total)} de ${fmtPontos(n.maximoTotal)}).`, em: agora() })
   await persistir()
   return { notas, resumo: textoLimpo(String(dados?.resumo ?? ''), 8000) }
 }
@@ -538,7 +655,9 @@ export async function listarRubricas() {
   return db.rubricas.map((r) => ({
     ...clone(r),
     totalCriterios: r.criterios.length,
-    emUso: db.projetos.filter((p) => p.rubricaId === r.id).length,
+    /** Partes em que a rubrica está configurada (ex.: ["pdf"]) */
+    partes: PARTES.filter((p) => db.configuracao.rubricas[p] === r.id),
+    emUso: db.avaliacoes.filter((a) => Object.values(a.partes).some((pa) => pa?.rubricaId === r.id)).length,
   }))
 }
 export async function obterRubrica(id: string) {
@@ -562,8 +681,9 @@ export async function salvarRubrica(r: Rubrica) {
   return clone(r)
 }
 export async function excluirRubrica(id: string) {
-  if (db.projetos.some((p) => p.rubricaId === id)) throw new ErroApi('Há projetos usando esta rubrica. Troque a rubrica deles antes de excluir.')
+  if (db.avaliacoes.some((a) => Object.values(a.partes).some((pa) => pa?.rubricaId === id))) throw new ErroApi('Há avaliações usando esta rubrica. Ela não pode ser excluída.')
   db.rubricas = db.rubricas.filter((r) => r.id !== id)
+  for (const p of PARTES) if (db.configuracao.rubricas[p] === id) delete db.configuracao.rubricas[p]
   await persistir()
 }
 export function rubricaVazia(nome = 'Nova rubrica'): Rubrica {

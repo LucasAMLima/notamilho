@@ -1,6 +1,6 @@
 # Notamilho
 
-Notamilho é um programa para Windows de avaliação de projetos do Agrinho: cadastro de projetos (Scratch e GitHub), correção com rubricas, primeira leitura por IA (opcional, com chave própria), revisão humana, histórico e exportação no formato da planilha oficial. Tudo fica no computador de quem usa.
+Notamilho é um programa para Windows de avaliação de projetos do Agrinho: cadastro de projetos com PDF, apresentação (PPT) e vídeo, correção de cada parte com a sua rubrica, distribuição configurável dos 100 pontos, primeira leitura por IA (opcional, com chave própria), revisão humana, histórico e exportação no formato da planilha oficial. Tudo fica no computador de quem usa.
 
 ## Programa para Windows
 
@@ -10,10 +10,13 @@ O Notamilho é um programa que roda no computador, sem login e sem servidor. Na 
 <pasta escolhida>/
   notamilho-dados.json          projetos, avaliações, rubricas, histórico
   notamilho-dados.json.anterior versão anterior (salva a cada gravação)
-  arquivos-sb3/<id>.sb3         cópia de cada .sb3 enviado
+  anexos/<id do projeto>/pdf.pdf          cópia do PDF (trabalho escrito)
+  anexos/<id do projeto>/ppt.pptx         cópia da apresentação (.pptx, .pdf ou .odp)
 ```
 
-Em **Configurações**: seu nome (vai para o histórico), abrir ou trocar a pasta, salvar e restaurar cópia de segurança (.zip) e a chave da IA.
+O vídeo **não é copiado**: o projeto guarda só o caminho do arquivo no computador ou um link (YouTube, Drive). Por isso o vídeo também não entra na cópia de segurança.
+
+Em **Configurações**: seu nome (vai para o histórico), a rubrica de cada parte, os pesos e os cenários de pontos, abrir ou trocar a pasta, salvar e restaurar cópia de segurança (.zip) e a chave da IA.
 
 ### Instalar
 Baixe `Notamilho-Setup-<versão>.exe` (gerado pelo GitHub Actions em *Programa para Windows* → artefato) e execute. Como o instalador não é assinado digitalmente, o Windows pode mostrar "O Windows protegeu o computador": clique em **Mais informações → Executar assim mesmo**.
@@ -30,16 +33,16 @@ npm run build && node testes/programa.mjs   # teste de ponta a ponta do programa
 ```
 
 ### Correção com IA (opcional)
-Usa o Claude (Anthropic, modelo `claude-opus-5-5`) com a chave de API do próprio usuário, cadastrada em Configurações. A chave fica cifrada no computador (Electron `safeStorage`) e só o processo principal a usa (`electron/ia.cjs`). Vai para a IA apenas a rubrica e o conteúdo do projeto: os blocos do .sb3 em texto, ou os arquivos de texto do repositório público no GitHub. A IA só sugere; a nota vale depois da revisão humana.
+Usa o Claude (Anthropic, modelo `claude-opus-5-5`) com a chave de API do próprio usuário, cadastrada em Configurações. A chave fica cifrada no computador (Electron `safeStorage`) e só o processo principal a usa (`electron/ia.cjs`). A IA corrige só o PDF e a apresentação, uma parte de cada vez, com a rubrica daquela parte: o PDF vai como documento; a apresentação .pptx/.odp vai como texto dos slides e das anotações (uma apresentação salva em PDF vai como documento). O vídeo nunca vai para a IA: é corrigido só pelo professor. A IA só sugere; a nota vale depois da revisão humana.
 
 ## Stack
-React 19 + TypeScript + Vite, TanStack Router (rotas com code splitting) e TanStack Query, Tailwind CSS 4, Radix (dialog e tabs), lucide-react, sonner (toasts), fflate (leitura do .sb3).
+React 19 + TypeScript + Vite, TanStack Router (rotas com code splitting) e TanStack Query, Tailwind CSS 4, Radix (dialog e tabs), lucide-react, sonner (toasts), fflate (cópia de segurança em .zip e leitura do texto do .pptx).
 
 ## Onde mexer
 
 | O quê | Onde |
 |---|---|
-| Processo principal: janela, pasta de dados, cópia de segurança, IA | `electron/main.cjs`, `electron/backup.cjs`, `electron/ia.cjs` |
+| Processo principal: janela, pasta de dados, anexos, cópia de segurança, IA | `electron/main.cjs`, `electron/anexos.cjs`, `electron/backup.cjs`, `electron/ia.cjs` |
 | Ponte entre o app e o processo principal | `electron/preload.cjs`, `src/lib/armazenamento.ts` |
 | Camada de dados e validações | `src/lib/api.ts` |
 | Primeira abertura e Configurações | `src/pages/PrimeiraAbertura.tsx`, `src/pages/Configuracoes.tsx` |
@@ -48,7 +51,7 @@ React 19 + TypeScript + Vite, TanStack Router (rotas com code splitting) e TanSt
 | Layout (menu lateral) | `src/components/layout/Shell.tsx` |
 | Telas e rotas | `src/pages/`, `src/router.tsx` |
 | Cálculo da nota | `src/lib/nota.ts` |
-| Análise estática do .sb3 | `src/lib/sb3.ts` |
+| Pesos, cenários e nota final por parte | `src/lib/distribuicao.ts`, `src/components/projeto/SecaoPontos.tsx` |
 | Configuração do instalador | `package.json` → `build` |
 
 ## Segurança
@@ -62,11 +65,14 @@ No programa: janela com `contextIsolation`, `sandbox` e sem `nodeIntegration`; o
 
 - **Status único** (projeto e avaliação): Pendente → Em avaliação → Aguardando revisão → Revisado, ou Rejeitado.
 - **Uma avaliação por projeto.** Projetos podem repetir o nome (mesmo tema), mas não para o mesmo estudante.
+- **Nota de 100 em três partes.** Padrão: PDF 30, PPT 30, vídeo 40 (pesos editáveis em Configurações, somando 100). PDF e PPT podem ser corrigidos pelo professor ou pela IA; o vídeo, só pelo professor.
+- **Cenários.** Projeto sem algum arquivo segue um dos 7 cenários (PDF+PPT+vídeo, PDF+PPT, PDF+vídeo, PPT+vídeo, só PDF, só PPT, só vídeo). Por padrão os pontos de quem faltou são redistribuídos na proporção dos pesos; cada cenário pode ser personalizado (soma até 100).
+- **Pontos de uma parte** = (nota na rubrica da parte ÷ máximo da rubrica) × pontos da parte no cenário. Se os arquivos do projeto mudam, a nota já salva é recalculada no novo cenário.
 - **Rubrica** abre em leitura (`/rubricas/:id`) e é editada em `/rubricas/:id/editar`.
 
 ## Recursos
 
-- **Atalhos na revisão:** N/→ próximo critério, P/← anterior, 1–4 nível, S usa a sugestão, Ctrl/⌘+S salva, Ctrl/⌘+Enter salva e vai para a próxima, ? mostra a ajuda.
+- **Atalhos na revisão:** N/→ próximo critério (passa pelas três partes), P/← anterior, 1–4 nível, S usa a sugestão, Ctrl/⌘+S salva, Ctrl/⌘+Enter salva e vai para a próxima, ? mostra a ajuda.
 - **Salvar e próxima:** abre a próxima avaliação em andamento.
 - **Sugestão de nível:** calculada a partir dos itens marcados e da regra de cada nível (`src/lib/nota.ts`).
 - **Rascunho automático:** a revisão é guardada enquanto você edita e volta se o programa fechar.

@@ -29,7 +29,7 @@ export function PrimeiraAbertura({ aoConcluir, erro: erroInicial }: { aoConcluir
         <Cartao className="p-6 sm:p-8">
           <h1 className="text-[26px]">{erroInicial ? 'Escolha a pasta de dados' : 'Boas-vindas ao Notamilho'}</h1>
           <p className="mt-2 text-cinza-600">
-            {erroInicial ? 'Não encontramos a pasta de dados usada antes. Escolha onde ela está agora, ou uma pasta nova.' : 'Antes de começar, escolha a pasta onde o programa vai guardar projetos, avaliações, rubricas e os arquivos .sb3.'}
+            {erroInicial ? 'Não encontramos a pasta de dados usada antes. Escolha onde ela está agora, ou uma pasta nova.' : 'Antes de começar, escolha a pasta onde o programa vai guardar projetos, avaliações, rubricas e as cópias dos PDFs e apresentações.'}
           </p>
           <ul className="mt-5 grid gap-3 text-[14px]">
             <li className="flex gap-3"><HardDrive className="mt-0.5 size-5 shrink-0 text-petroleo-700" aria-hidden />Tudo fica só neste computador, nessa pasta. Não há login nem servidor.</li>
