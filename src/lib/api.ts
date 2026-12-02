@@ -1,106 +1,89 @@
 /**
- * Camada de dados do app.
+ * Camada de dados do Notamilho (programa local).
  *
- * Hoje usa um banco em memória com dados de exemplo (salvo no localStorage
- * para a demonstração sobreviver a recarregamentos). Para ligar ao backend
- * real, reimplemente cada função mantendo as mesmas assinaturas:
- *   - tabelas: profiles, user_roles, projetos, avaliacoes, notas_criterio,
- *     rubricas, criterios, criterio_niveis, criterio_nivel_itens, historico_revisoes
- *   - storage: bucket de arquivos .sb3
- *   - funções de servidor: avaliar com IA, importar rubrica com IA,
- *     analisar .sb3, importar CSV, criar usuário, resetar senha
- * Nenhuma chamada aponta para o backend do site original.
+ * Os dados ficam num arquivo JSON na pasta escolhida pelo usuário, e os .sb3
+ * numa subpasta dela (ver electron/main.cjs). Nada vai para servidor nenhum,
+ * exceto o conteúdo do projeto enviado à IA quando o usuário pede a correção
+ * automática com a própria chave.
+ *
+ * As validações abaixo continuam "de servidor": cada gravação confere tipos,
+ * tamanhos e listas fechadas, porque o arquivo de dados pode ser editado à mão
+ * ou vir de um backup.
  */
-import { gerarSeed } from '@/content/seed'
-import { DESEMPATE_MAXIMO, NOTA_MAXIMA, calcularNota, fmtPontos, maximoDaRubrica, maximosIguais, niveisPadrao } from './nota'
+import { DESEMPATE_MAXIMO, NOTA_MAXIMA, calcularNota, fmtPontos, maximoDaRubrica, redistribuirIgualmente } from './nota'
 import { analisarSb3 } from './sb3'
-import { celulaCsv, linkGithubValido, problemaNaSenha, tentativasLogin, textoLimpo } from './seguranca'
+import { celulaCsv, linkGithubValido, textoLimpo } from './seguranca'
+import { ponte } from './armazenamento'
 import type {
-  Avaliacao, NotaCriterio, Pagina, Perfil, Projeto, RegistroHistorico, Rubrica,
-  StatusAvaliacao, StatusProjeto, Subcategoria, Usuario,
+  Avaliacao, NotaCriterio, Pagina, Projeto, RegistroHistorico, Rubrica,
+  StatusAvaliacao, StatusProjeto, Subcategoria,
 } from './types'
 
-const CHAVE = 'notamilho:db:v3'
-const CHAVE_SESSAO = 'notamilho:sessao'
-type DB = ReturnType<typeof gerarSeed> & { senhas: Record<string, string> }
+export interface DB {
+  versao: 1
+  /** Nome de quem avalia neste computador; vai para o histórico. */
+  avaliador: string
+  projetos: Projeto[]
+  avaliacoes: Avaliacao[]
+  rubricas: Rubrica[]
+  historico: RegistroHistorico[]
+}
+const vazio = (): DB => ({ versao: 1, avaliador: '', projetos: [], avaliacoes: [], rubricas: [], historico: [] })
 
-function carregar(): DB {
-  try {
-    const bruto = localStorage.getItem(CHAVE)
-    if (bruto) return JSON.parse(bruto)
-  } catch { /* segue com seed */ }
-  const seed = gerarSeed()
-  const senhas = Object.fromEntries(seed.usuarios.map((u) => [u.id, u.trocarSenha ? 'temporaria1' : 'agrinho123']))
-  return { ...seed, senhas }
-}
-let db: DB = carregar()
-const persistir = () => {
-  try { localStorage.setItem(CHAVE, JSON.stringify(db)) } catch { /* cota cheia: ignora na demo */ }
-}
-export function restaurarDadosDeExemplo() {
-  try { localStorage.removeItem(CHAVE) } catch { /* sem storage */ }
-  db = carregar()
+let db: DB = vazio()
+let carregado = false
+
+/** Confere a forma do arquivo de dados antes de confiar nele. */
+function normalizar(bruto: unknown): DB {
+  const j = bruto as Partial<DB> | null
+  if (!j || typeof j !== 'object' || !Array.isArray(j.projetos) || !Array.isArray(j.avaliacoes) || !Array.isArray(j.rubricas) || !Array.isArray(j.historico)) {
+    throw new ErroApi('O arquivo de dados desta pasta não é do Notamilho ou está corrompido.')
+  }
+  return { versao: 1, avaliador: typeof j.avaliador === 'string' ? j.avaliador.slice(0, 120) : '', projetos: j.projetos, avaliacoes: j.avaliacoes, rubricas: j.rubricas, historico: j.historico }
 }
 
-const espera = (ms = 120 + Math.random() * 250) => new Promise((r) => setTimeout(r, ms))
+/** Lê os dados da pasta escolhida. Pasta nova: começa vazia e já cria o arquivo. */
+export async function carregarDados() {
+  const bruto = await ponte.lerDados()
+  if (bruto) {
+    let json: unknown
+    try { json = JSON.parse(bruto) } catch { throw new ErroApi('O arquivo de dados está corrompido. Restaure uma cópia de segurança ou use o arquivo .anterior da pasta.') }
+    db = normalizar(json)
+  } else {
+    db = vazio()
+    await ponte.gravarDados(JSON.stringify(db))
+  }
+  carregado = true
+}
+export const dadosCarregados = () => carregado
+
+let fila: Promise<void> = Promise.resolve()
+/** Grava o arquivo inteiro, uma gravação por vez, na ordem em que foram pedidas. */
+async function persistir() {
+  const json = JSON.stringify(db)
+  const vez = fila.then(() => ponte.gravarDados(json))
+  fila = vez.catch(() => {})
+  try { await vez } catch (e) {
+    throw new ErroApi(`Não consegui salvar na pasta de dados. ${e instanceof Error ? e.message : ''}`.trim())
+  }
+}
+
 const agora = () => new Date().toISOString()
 const novoId = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 const clone = <T,>(x: T): T => structuredClone(x)
 export class ErroApi extends Error {}
 
-/* ---------------- Sessão ---------------- */
+/** Quem está avaliando: o nome digitado em Configurações. */
+const autor = () => db.avaliador.trim() || 'Avaliador'
 
-const ls = {
-  get: (k: string) => { try { return localStorage.getItem(k) } catch { return memoria.get(k) ?? null } },
-  set: (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { memoria.set(k, v) } },
-  del: (k: string) => { try { localStorage.removeItem(k) } catch { memoria.delete(k) } },
-}
-const memoria = new Map<string, string>()
+/* ---------------- Configurações ---------------- */
 
-export function usuarioDaSessao(): Usuario | null {
-  const id = ls.get(CHAVE_SESSAO)
-  const u = id ? db.usuarios.find((x) => x.id === id) : null
-  return u ? clone(u) : null
+export async function obterAvaliador() {
+  return db.avaliador
 }
-function exigirUsuario(...perfis: Perfil[]): Usuario {
-  const u = usuarioDaSessao()
-  if (!u) throw new ErroApi('Sua sessão expirou. Entre de novo.')
-  // Senha temporária: nada além da troca de senha até ela ser trocada.
-  if (u.trocarSenha) throw new ErroApi('Crie sua nova senha antes de continuar.')
-  if (perfis.length && !perfis.includes(u.perfil)) throw new ErroApi('Seu perfil não permite esta ação.')
-  return u
-}
-
-export async function entrar(email: string, senha: string) {
-  await espera(400)
-  const chave = email.trim().toLowerCase()
-  const espere = tentativasLogin.bloqueadoPor(chave)
-  if (espere) throw new ErroApi(`Muitas tentativas. Tente de novo em ${espere} segundos.`)
-  const u = db.usuarios.find((x) => x.email.toLowerCase() === chave)
-  // Mesma mensagem para e-mail inexistente e senha errada: não revela quem tem conta.
-  if (!u || db.senhas[u.id] !== senha) { tentativasLogin.falhou(chave); throw new ErroApi('E-mail ou senha incorretos.') }
-  tentativasLogin.sucesso(chave)
-  ls.set(CHAVE_SESSAO, u.id)
-  return clone(u)
-}
-export async function sair() {
-  await espera(100)
-  ls.del(CHAVE_SESSAO)
-  // Computador compartilhado: não deixa rascunhos de revisão para a próxima pessoa.
-  try {
-    for (const k of Object.keys(localStorage)) if (k.startsWith('notamilho:rascunho:')) localStorage.removeItem(k)
-  } catch { /* sem storage */ }
-}
-export async function trocarSenha(nova: string) {
-  const u = usuarioDaSessao()
-  if (!u) throw new ErroApi('Sua sessão expirou. Entre de novo.')
-  await espera()
-  const problema = problemaNaSenha(nova, u.email)
-  if (problema) throw new ErroApi(problema)
-  if (db.senhas[u.id] === nova) throw new ErroApi('A nova senha precisa ser diferente da atual.')
-  db.senhas[u.id] = nova
-  db.usuarios.find((x) => x.id === u.id)!.trocarSenha = false
-  persistir()
+export async function salvarAvaliador(nome: string) {
+  db.avaliador = textoLimpo(nome, 120)
+  await persistir()
 }
 
 /* ---------------- Utilitários de lista ---------------- */
@@ -121,13 +104,11 @@ function paginar<T>(xs: T[], pagina = 1, porPagina = 25): Pagina<T> {
   return { itens: xs.slice((p - 1) * porPagina, p * porPagina), total, pagina: p, porPagina }
 }
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-const nomeUsuario = (id: string | null) => (id ? db.usuarios.find((u) => u.id === id)?.nome ?? '—' : '—')
+const nomeUsuario = (nome: string | null) => nome || '—'
 
 /* ---------------- Dashboard ---------------- */
 
 export async function contadores() {
-  exigirUsuario()
-  await espera()
   const por = (s: StatusProjeto) => db.projetos.filter((p) => p.status === s).length
   return {
     total: db.projetos.length,
@@ -168,8 +149,6 @@ export interface FiltroProjetos {
   ordem?: Ordem
 }
 export async function listarProjetos(f: FiltroProjetos = {}): Promise<Pagina<ProjetoLinha>> {
-  exigirUsuario()
-  await espera()
   const q = normal(f.busca ?? '')
   let xs = db.projetos.filter(
     (p) =>
@@ -182,8 +161,6 @@ export async function listarProjetos(f: FiltroProjetos = {}): Promise<Pagina<Pro
 }
 
 export async function obterProjeto(id: string) {
-  exigirUsuario()
-  await espera()
   const p = db.projetos.find((x) => x.id === id)
   if (!p) throw new ErroApi('Projeto não encontrado.')
   const avaliacoes = db.avaliacoes
@@ -194,8 +171,6 @@ export async function obterProjeto(id: string) {
 }
 
 export type ProjetoEntrada = Pick<Projeto, 'nomeProjeto' | 'nomeEstudante' | 'nre' | 'tipo' | 'linkProjeto' | 'anoEscolar' | 'subcategoria' | 'status' | 'rubricaId'>
-
-const arquivosSb3 = new Map<string, File>()
 
 /** Projetos podem repetir o nome (mesmo tema), mas não para o mesmo estudante. */
 function duplicado(nomeProjeto: string, nomeEstudante: string, excetoId?: string) {
@@ -233,17 +208,25 @@ function validarProjeto(e: ProjetoEntrada): ProjetoEntrada {
   return v
 }
 
+/** Copia o .sb3 para a pasta de dados (arquivos-sb3/<id>.sb3). */
+async function guardarSb3(id: string, arquivo: File, onProgresso?: (pct: number) => void) {
+  onProgresso?.(40)
+  try { await ponte.gravarSb3(id, new Uint8Array(await arquivo.arrayBuffer())) } catch (e) {
+    throw new ErroApi(`Não consegui copiar o .sb3 para a pasta de dados. ${e instanceof Error ? e.message : ''}`.trim())
+  }
+  onProgresso?.(100)
+}
+
 export async function salvarProjeto(dados: ProjetoEntrada, arquivo: File | null, id?: string, onProgresso?: (pct: number) => void) {
-  const u = exigirUsuario('admin', 'avaliador')
+  const u = autor()
   const entrada = validarProjeto(dados)
   if (duplicado(entrada.nomeProjeto, entrada.nomeEstudante, id)) throw new ErroApi(`Já existe o projeto "${entrada.nomeProjeto}" de ${entrada.nomeEstudante}. Projetos com o mesmo nome precisam ser de estudantes diferentes.`)
   if (arquivo) {
     if (!arquivo.name.toLowerCase().endsWith('.sb3')) throw new ErroApi('Envie um arquivo .sb3.')
     if (arquivo.size > 100 * 1024 * 1024) throw new ErroApi('O arquivo passa de 100 MB.')
     if (arquivo.size < 22) throw new ErroApi('O arquivo .sb3 está vazio ou corrompido.')
-    // TODO(backend): enviar ao storage. Aqui só simulamos o progresso.
-    for (let pct = 10; pct <= 100; pct += 30) { onProgresso?.(pct); await espera(120) }
-  } else await espera()
+    onProgresso?.(10)
+  }
   let evid = null
   if (arquivo) {
     try { evid = await analisarSb3(arquivo) } catch (err) { throw new ErroApi(err instanceof Error ? err.message : 'Não consegui analisar o .sb3.') }
@@ -254,8 +237,11 @@ export async function salvarProjeto(dados: ProjetoEntrada, arquivo: File | null,
     Object.assign(p, entrada)
     const av = db.avaliacoes.find((a) => a.projetoId === p.id)
     if (av) av.status = p.status
-    if (arquivo) { p.sb3Nome = textoLimpo(arquivo.name, 200); p.sb3Evidencias = evid; p.sb3AnalisadoEm = agora(); arquivosSb3.set(p.id, arquivo) }
-    persistir()
+    if (arquivo) {
+      await guardarSb3(p.id, arquivo, onProgresso)
+      p.sb3Nome = textoLimpo(arquivo.name, 200); p.sb3Evidencias = evid; p.sb3AnalisadoEm = agora()
+    }
+    await persistir()
     return clone(p)
   }
   if (entrada.tipo === 'scratch' && !arquivo) throw new ErroApi('Envie o arquivo .sb3 do projeto.')
@@ -265,35 +251,37 @@ export async function salvarProjeto(dados: ProjetoEntrada, arquivo: File | null,
     sb3Nome: arquivo ? textoLimpo(arquivo.name, 200) : '',
     sb3Evidencias: evid,
     sb3AnalisadoEm: evid ? agora() : null,
-    criadoPor: u.id,
+    criadoPor: u,
     criadoEm: agora(),
   }
-  if (arquivo) arquivosSb3.set(p.id, arquivo)
+  if (arquivo) await guardarSb3(p.id, arquivo, onProgresso)
   db.projetos.unshift(p)
-  persistir()
+  await persistir()
   return clone(p)
 }
 
 export async function reanalisarSb3(id: string) {
-  exigirUsuario('admin', 'avaliador')
   const p = db.projetos.find((x) => x.id === id)
   if (!p) throw new ErroApi('Projeto não encontrado.')
-  const arquivo = arquivosSb3.get(id)
-  await espera(700)
-  // TODO(backend): baixar o .sb3 do storage e analisar de novo no servidor.
-  if (arquivo) p.sb3Evidencias = await analisarSb3(arquivo)
+  const bytes = await ponte.lerSb3(id)
+  if (!bytes) throw new ErroApi('O arquivo .sb3 deste projeto não está na pasta de dados. Envie o arquivo de novo na edição do projeto.')
+  p.sb3Evidencias = await analisarSb3(new File([bytes as BlobPart], p.sb3Nome || 'projeto.sb3'))
   p.sb3AnalisadoEm = agora()
-  persistir()
+  await persistir()
+}
+
+/** Mostra o .sb3 do projeto no Explorador de Arquivos. */
+export async function mostrarSb3(id: string) {
+  await ponte.mostrarSb3(id)
 }
 
 export async function excluirProjeto(id: string) {
-  exigirUsuario('admin', 'avaliador')
-  await espera()
   const avs = db.avaliacoes.filter((a) => a.projetoId === id).map((a) => a.id)
   db.projetos = db.projetos.filter((p) => p.id !== id)
   db.avaliacoes = db.avaliacoes.filter((a) => a.projetoId !== id)
   db.historico = db.historico.filter((h) => !avs.includes(h.avaliacaoId))
-  persistir()
+  await persistir()
+  await ponte.excluirSb3(id).catch(() => {})
 }
 
 export interface LinhaCsv { nomeProjeto: string; nomeEstudante: string; linkProjeto: string; nre: string; erro?: string }
@@ -314,10 +302,9 @@ export function lerCsvProjetos(texto: string): LinhaCsv[] {
     return linha
   })
 }
-export async function importarCsvProjetos(linhas: LinhaCsv[]) {
-  const u = exigirUsuario('admin', 'avaliador')
-  await espera(600)
-  // TODO(backend): função de servidor de importação.
+export async function importarCsvProjetos(linhas: LinhaCsv[], rubricaId: string) {
+  const u = autor()
+  if (!db.rubricas.some((r) => r.id === rubricaId)) throw new ErroApi('Escolha a rubrica dos projetos importados.')
   if (linhas.length > 2000) throw new ErroApi('Importe no máximo 2.000 linhas por vez.')
   // Revalida aqui: as linhas vêm do navegador e não são confiáveis.
   const validas = linhas
@@ -327,10 +314,10 @@ export async function importarCsvProjetos(linhas: LinhaCsv[]) {
     db.projetos.unshift({
       id: novoId('p'), nomeProjeto: l.nomeProjeto, nomeEstudante: l.nomeEstudante, nre: l.nre, tipo: 'github',
       linkProjeto: l.linkProjeto, sb3Nome: '', sb3Evidencias: null, sb3AnalisadoEm: null, anoEscolar: null,
-      subcategoria: 'frontend', status: 'pendente', rubricaId: 'rub-front', criadoPor: u.id, criadoEm: agora(),
+      subcategoria: 'frontend', status: 'pendente', rubricaId, criadoPor: u, criadoEm: agora(),
     })
   }
-  persistir()
+  await persistir()
   return validas.length
 }
 
@@ -374,15 +361,11 @@ function filtrarAvaliacoes(f: FiltroAvaliacoes) {
   return ordenar(xs, f.ordem ?? { campo: 'atualizadoEm', direcao: 'desc' }, (x, c) => (c === 'notaFinal' ? x.notaFinal ?? -1 : String((x as unknown as Record<string, unknown>)[c] ?? '')))
 }
 export async function listarAvaliacoes(f: FiltroAvaliacoes = {}) {
-  exigirUsuario()
-  await espera()
   return paginar(filtrarAvaliacoes(f), f.pagina)
 }
 
 /** CSV no formato da planilha oficial: critérios com nível de 0 a 3 e nota final. */
 export async function exportarCsv(f: FiltroAvaliacoes) {
-  exigirUsuario()
-  await espera()
   const xs = filtrarAvaliacoes(f)
   const rubs = db.rubricas.filter((r) => xs.some((a) => a.rubricaId === r.id))
   const crits = rubs.flatMap((r) => r.criterios)
@@ -406,8 +389,6 @@ export async function exportarCsv(f: FiltroAvaliacoes) {
 }
 
 export async function obterAvaliacao(id: string) {
-  exigirUsuario()
-  await espera()
   const a = db.avaliacoes.find((x) => x.id === id)
   if (!a) throw new ErroApi('Avaliação não encontrada.')
   const projeto = db.projetos.find((p) => p.id === a.projetoId)!
@@ -420,8 +401,7 @@ function notasVazias(r: Rubrica): NotaCriterio[] {
 }
 
 export async function criarAvaliacao(projetoId: string) {
-  const u = exigirUsuario('admin', 'avaliador')
-  await espera()
+  const u = autor()
   const p = db.projetos.find((x) => x.id === projetoId)
   if (!p) throw new ErroApi('Projeto não encontrado.')
   const existente = db.avaliacoes.find((a) => a.projetoId === projetoId)
@@ -430,12 +410,12 @@ export async function criarAvaliacao(projetoId: string) {
   if (!r) throw new ErroApi('O projeto não tem rubrica definida.')
   const a: Avaliacao = {
     id: novoId('a'), projetoId, rubricaId: r.id, status: 'em_avaliacao', notaFinal: null, resumo: '',
-    revisadoHumanamente: false, notas: notasVazias(r), criadoPor: u.id, revisadoPor: null, criadoEm: agora(), atualizadoEm: agora(),
+    revisadoHumanamente: false, notas: notasVazias(r), criadoPor: u, revisadoPor: null, criadoEm: agora(), atualizadoEm: agora(),
   }
   db.avaliacoes.push(a)
   p.status = 'em_avaliacao'
-  db.historico.push({ id: novoId('h'), avaliacaoId: a.id, usuarioId: u.id, acao: 'criada', modelo: null, nota: null, observacao: '', em: agora() })
-  persistir()
+  db.historico.push({ id: novoId('h'), avaliacaoId: a.id, usuarioId: u, acao: 'criada', modelo: null, nota: null, observacao: '', em: agora() })
+  await persistir()
   return a.id
 }
 
@@ -474,8 +454,7 @@ function validarNotas(r: Rubrica, notas: NotaCriterio[]): NotaCriterio[] {
 const SITUACOES: Situacao[] = ['aguardando_revisao', 'revisado', 'rejeitado']
 
 export async function salvarRevisao(id: string, e: RevisaoEntrada) {
-  const u = exigirUsuario('admin', 'avaliador')
-  await espera(350)
+  const u = autor()
   const a = db.avaliacoes.find((x) => x.id === id)
   if (!a) throw new ErroApi('Avaliação não encontrada.')
   const r = db.rubricas.find((x) => x.id === a.rubricaId)!
@@ -485,45 +464,58 @@ export async function salvarRevisao(id: string, e: RevisaoEntrada) {
   const humano = e.situacao !== 'aguardando_revisao'
   Object.assign(a, {
     notas, resumo: textoLimpo(e.resumo, 8000), status: e.situacao, revisadoHumanamente: humano,
-    notaFinal: nota.total, revisadoPor: humano ? u.id : a.revisadoPor, atualizadoEm: agora(),
+    notaFinal: nota.total, revisadoPor: humano ? u : a.revisadoPor, atualizadoEm: agora(),
   })
   const p = db.projetos.find((x) => x.id === a.projetoId)
   if (p) p.status = e.situacao
-  db.historico.push({ id: novoId('h'), avaliacaoId: id, usuarioId: u.id, acao: 'revisao_manual', modelo: null, nota: nota.total, observacao: textoLimpo(e.observacao, 2000), em: agora() })
-  persistir()
+  db.historico.push({ id: novoId('h'), avaliacaoId: id, usuarioId: u, acao: 'revisao_manual', modelo: null, nota: nota.total, observacao: textoLimpo(e.observacao, 2000), em: agora() })
+  await persistir()
   return nota
 }
 
+export interface IaCriterio { criterioId: string; nivel: number | null; itensAtendidos: string[]; zerado: boolean; notaDesempate: number | null; justificativa: string }
+
 /**
- * Stub da correção por IA. O original chama uma função de servidor com o modelo
- * openai/gpt-5-mini. TODO(backend): trocar por essa chamada.
- * Aqui escolhemos níveis a partir das evidências do .sb3 para a demo ficar crível.
+ * Correção automática com a IA (Claude), usando a chave cadastrada em Configurações.
+ * O processo principal lê o .sb3 da pasta (ou baixa o repositório público do GitHub),
+ * manda para a IA junto com a rubrica e devolve um nível por critério.
+ * A resposta é conferida aqui contra a rubrica antes de virar sugestão na tela.
  */
 export async function avaliarComIA(id: string): Promise<{ notas: NotaCriterio[]; resumo: string }> {
-  const u = exigirUsuario('admin', 'avaliador')
-  await espera(1600)
+  const u = autor()
   const a = db.avaliacoes.find((x) => x.id === id)
   if (!a) throw new ErroApi('Avaliação não encontrada.')
-  const r = db.rubricas.find((x) => x.id === a.rubricaId)!
-  const p = db.projetos.find((x) => x.id === a.projetoId)!
-  const forca = p.sb3Evidencias ? Math.min(3, 1 + Math.floor(p.sb3Evidencias.totais.blocos / 120)) : 2
-  const notas = r.criterios.map((c, i): NotaCriterio => {
-    if (c.desempate) return { criterioId: c.id, nivelId: null, itensMarcados: [], zerado: false, notaLivre: 5 + forca, justificativa: 'Sugestão da IA com base no conjunto do projeto.' }
-    const nivel = c.niveis[Math.max(1, Math.min(3, forca - (i % 2)))]
+  const r = db.rubricas.find((x) => x.id === a.rubricaId)
+  const p = db.projetos.find((x) => x.id === a.projetoId)
+  if (!r || !p) throw new ErroApi('Projeto ou rubrica não encontrados.')
+  if (!(await ponte.iaTemChave())) throw new ErroApi('Cadastre sua chave da IA em Configurações para usar a correção automática.')
+  const resposta = await ponte.iaAvaliar({
+    rubrica: r, desempateMaximo: DESEMPATE_MAXIMO,
+    projeto: { id: p.id, nomeProjeto: p.nomeProjeto, tipo: p.tipo, anoEscolar: p.anoEscolar, linkProjeto: p.linkProjeto },
+  })
+  const dados = resposta.dados as { resumo?: unknown; criterios?: IaCriterio[] }
+  const porCriterio = new Map((Array.isArray(dados?.criterios) ? dados.criterios : []).map((c) => [c.criterioId, c]))
+  const brutas: NotaCriterio[] = r.criterios.map((c) => {
+    const ia = porCriterio.get(c.id)
+    if (!ia) return { criterioId: c.id, nivelId: null, itensMarcados: [], zerado: false, notaLivre: null, justificativa: '' }
+    const desempate = c.desempate && typeof ia.notaDesempate === 'number' ? Math.min(DESEMPATE_MAXIMO, Math.max(0, ia.notaDesempate)) : null
     return {
-      criterioId: c.id, nivelId: nivel.id, itensMarcados: nivel.itens.map((x) => x.id), zerado: false, notaLivre: null,
-      justificativa: `Atende ao nível ${nivel.descricao.toLowerCase()}: ${nivel.itens.map((x) => x.texto.toLowerCase()).join(', ') || 'critério básico'}.`,
+      criterioId: c.id,
+      nivelId: c.desempate ? null : c.niveis.find((l) => l.nivel === ia.nivel)?.id ?? null,
+      itensMarcados: Array.isArray(ia.itensAtendidos) ? ia.itensAtendidos.map(String) : [],
+      zerado: !!ia.zerado,
+      notaLivre: desempate,
+      justificativa: String(ia.justificativa ?? ''),
     }
   })
+  const notas = validarNotas(r, brutas)
   const total = calcularNota(r, notas).total
-  db.historico.push({ id: novoId('h'), avaliacaoId: id, usuarioId: u.id, acao: 'ia', modelo: 'stub-local (demo)', nota: total, observacao: 'Sugestão automática por critério.', em: agora() })
-  persistir()
-  return { notas, resumo: 'Projeto alinhado ao tema, com boa interação. Sugestão gerada automaticamente: confira cada critério.' }
+  db.historico.push({ id: novoId('h'), avaliacaoId: id, usuarioId: u, acao: 'ia', modelo: textoLimpo(resposta.modelo, 80), nota: total, observacao: 'Sugestão da IA por critério.', em: agora() })
+  await persistir()
+  return { notas, resumo: textoLimpo(String(dados?.resumo ?? ''), 8000) }
 }
 
 export async function historicoDaAvaliacao(id: string) {
-  exigirUsuario()
-  await espera()
   return db.historico
     .filter((h) => h.avaliacaoId === id)
     .sort((a, b) => b.em.localeCompare(a.em))
@@ -532,8 +524,6 @@ export async function historicoDaAvaliacao(id: string) {
 
 /** Próxima avaliação a corrigir (N2): em avaliação primeiro, depois aguardando revisão. */
 export async function proximaPendente(excetoId: string) {
-  exigirUsuario()
-  await espera(60)
   const ordem: StatusProjeto[] = ['em_avaliacao', 'aguardando_revisao']
   for (const s of ordem) {
     const a = db.avaliacoes.filter((x) => x.id !== excetoId && x.status === s).sort((x, y) => x.criadoEm.localeCompare(y.criadoEm))[0]
@@ -545,8 +535,6 @@ export async function proximaPendente(excetoId: string) {
 /* ---------------- Rubricas ---------------- */
 
 export async function listarRubricas() {
-  exigirUsuario()
-  await espera()
   return db.rubricas.map((r) => ({
     ...clone(r),
     totalCriterios: r.criterios.length,
@@ -554,15 +542,11 @@ export async function listarRubricas() {
   }))
 }
 export async function obterRubrica(id: string) {
-  exigirUsuario()
-  await espera()
   const r = db.rubricas.find((x) => x.id === id)
   if (!r) throw new ErroApi('Rubrica não encontrada.')
   return clone(r)
 }
 export async function salvarRubrica(r: Rubrica) {
-  exigirUsuario('admin')
-  await espera(300)
   if (!textoLimpo(r.nome, 150)) throw new ErroApi('Dê um nome à rubrica.')
   if (r.criterios.length > 50) throw new ErroApi('Uma rubrica pode ter no máximo 50 critérios.')
   for (const c of r.criterios) {
@@ -574,88 +558,73 @@ export async function salvarRubrica(r: Rubrica) {
   const i = db.rubricas.findIndex((x) => x.id === r.id)
   if (i >= 0) db.rubricas[i] = clone(r)
   else db.rubricas.push(clone(r))
-  persistir()
+  await persistir()
   return clone(r)
 }
 export async function excluirRubrica(id: string) {
-  exigirUsuario('admin')
-  await espera()
   if (db.projetos.some((p) => p.rubricaId === id)) throw new ErroApi('Há projetos usando esta rubrica. Troque a rubrica deles antes de excluir.')
   db.rubricas = db.rubricas.filter((r) => r.id !== id)
-  persistir()
+  await persistir()
 }
 export function rubricaVazia(nome = 'Nova rubrica'): Rubrica {
   return { id: novoId('rub'), nome, descricao: '', versao: '1.0', ativa: false, criterios: [] }
 }
 
+export const LIMITE_ARQUIVO_RUBRICA = 10 * 1024 * 1024
+
+function base64(bytes: Uint8Array) {
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(bin)
+}
+
+interface IaRubrica {
+  nome: string; descricao: string
+  criterios: { nome: string; foco: string; desempate: boolean; permiteZerar: boolean; condicaoZerar: string; niveis: { nivel: number; pontos: number; descricao: string; regra: string; itens: { texto: string; obrigatorio: boolean }[] }[] }[]
+}
+
 /**
- * Stub da importação de rubrica com IA (arquivo ≤ 2 MB ou texto colado).
- * TODO(backend): função de servidor que extrai critérios, níveis e itens.
- * A demo transforma cada linha que começa com "-" ou número em um critério.
+ * Importação de rubrica com a IA: aceita texto colado, .txt/.md/.csv ou PDF.
+ * Devolve um rascunho que o usuário confere e ajusta no editor antes de usar.
  */
 export async function importarRubricaComIA(entrada: { texto?: string; arquivo?: File }): Promise<Rubrica> {
-  exigirUsuario('admin')
-  if (entrada.arquivo && entrada.arquivo.size > 2 * 1024 * 1024) throw new ErroApi('O arquivo passa de 2 MB.')
-  const texto = entrada.texto ?? (entrada.arquivo ? await entrada.arquivo.text() : '')
-  await espera(1500)
-  const linhas = texto.split('\n').map((l) => l.trim()).filter((l) => /^(-|\*|\d+[.)])\s*/.test(l)).slice(0, 12)
-  if (!linhas.length) throw new ErroApi('Não encontrei critérios no texto. Use uma linha por critério, começando com "-" ou número.')
-  const r = rubricaVazia(texto.split('\n').find((l) => l.trim())?.trim().slice(0, 80) || 'Rubrica importada')
-  const maximos = maximosIguais(linhas.length, 0)
-  r.criterios = linhas.map((l, i) => {
+  if (!(await ponte.iaTemChave())) throw new ErroApi('Cadastre sua chave da IA em Configurações para importar com IA.')
+  const arq = entrada.arquivo
+  if (arq && arq.size > LIMITE_ARQUIVO_RUBRICA) throw new ErroApi('O arquivo passa de 10 MB.')
+  let pedido: { texto?: string; pdfBase64?: string; nomeArquivo?: string }
+  if (arq) {
+    const bytes = new Uint8Array(await arq.arrayBuffer())
+    const ehPdf = bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 // %PDF
+    if (ehPdf) pedido = { pdfBase64: base64(bytes), nomeArquivo: arq.name }
+    else if (/\.(txt|md|csv|tsv)$/i.test(arq.name)) pedido = { texto: new TextDecoder().decode(bytes) }
+    else throw new ErroApi('Envie a rubrica em PDF ou em texto (.txt, .md, .csv). Para Word ou Excel, salve como PDF antes.')
+  } else pedido = { texto: entrada.texto ?? '' }
+  if (!pedido.pdfBase64 && !pedido.texto?.trim()) throw new ErroApi('Cole o texto da rubrica.')
+
+  const { dados } = await ponte.iaImportarRubrica(pedido)
+  const ia = dados as IaRubrica
+  if (!ia || !Array.isArray(ia.criterios) || !ia.criterios.length) throw new ErroApi('A IA não encontrou critérios neste documento.')
+  const r = rubricaVazia(textoLimpo(ia.nome, 150) || 'Rubrica importada')
+  r.descricao = textoLimpo(ia.descricao, 2000)
+  r.criterios = ia.criterios.slice(0, 50).map((c, i) => {
     const id = novoId('c')
+    const niveis = [0, 1, 2, 3].map((k) => {
+      const n = c.niveis?.find((x) => x.nivel === k)
+      return {
+        id: `${id}-n${k}`, nivel: k,
+        pontos: Math.max(0, Math.min(NOTA_MAXIMA, Number(n?.pontos) || 0)),
+        descricao: textoLimpo(n?.descricao, 80) || ['Inicial', 'Básico', 'Bom', 'Pleno'][k],
+        regra: textoLimpo(n?.regra, 300),
+        itens: (n?.itens ?? []).slice(0, 30).map((it, x) => ({ id: `${id}-n${k}-i${x}`, texto: textoLimpo(it.texto, 500), obrigatorio: !!it.obrigatorio })).filter((it) => it.texto),
+      }
+    })
     return {
-      id, nome: l.replace(/^(-|\*|\d+[.)])\s*/, '').slice(0, 120), foco: '', peso: 1, ordem: i + 1, desempate: false,
-      permiteZerar: false, condicaoZerar: '',
-      niveis: niveisPadrao(maximos[i]).map((pontos, k) => ({ id: `${id}-n${k}`, nivel: k, pontos, descricao: ['Inicial', 'Básico', 'Bom', 'Pleno'][k], regra: '', itens: [] })),
+      id, nome: textoLimpo(c.nome, 120) || `Critério ${i + 1}`, foco: textoLimpo(c.foco, 500), peso: 1, ordem: i + 1,
+      desempate: !!c.desempate, permiteZerar: !!c.permiteZerar, condicaoZerar: textoLimpo(c.condicaoZerar, 300), niveis,
     }
   })
+  // Sem pontos no documento, ou somando mais de 100: distribui igualmente (o usuário ajusta no editor).
+  const max = maximoDaRubrica(r)
+  if (max === 0 || max > NOTA_MAXIMA) r.criterios = redistribuirIgualmente(r.criterios)
   return r
-}
-
-/* ---------------- Usuários ---------------- */
-
-export async function listarUsuarios() {
-  exigirUsuario('admin')
-  await espera()
-  return clone(db.usuarios)
-}
-const PERFIS: Perfil[] = ['admin', 'avaliador', 'visualizador']
-
-export async function criarUsuario(dados: { nome: string; email: string; senha: string; perfil: Perfil }) {
-  exigirUsuario('admin')
-  await espera(400)
-  const e = { nome: textoLimpo(dados.nome, 120), email: textoLimpo(dados.email, 254).toLowerCase(), senha: String(dados.senha ?? ''), perfil: dados.perfil }
-  if (!e.nome) throw new ErroApi('Informe o nome.')
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.email)) throw new ErroApi('E-mail inválido.')
-  if (!PERFIS.includes(e.perfil)) throw new ErroApi('Perfil inválido.')
-  const problema = problemaNaSenha(e.senha, e.email)
-  if (problema) throw new ErroApi(problema)
-  if (db.usuarios.some((u) => u.email.toLowerCase() === e.email)) throw new ErroApi('Já existe um usuário com este e-mail.')
-  const u: Usuario = { id: novoId('u'), nome: e.nome, email: e.email, perfil: e.perfil, trocarSenha: true, criadoEm: agora() }
-  db.usuarios.push(u)
-  db.senhas[u.id] = e.senha
-  persistir()
-  return clone(u)
-}
-export async function alterarPerfil(id: string, perfil: Perfil) {
-  const eu = exigirUsuario('admin')
-  await espera()
-  if (!PERFIS.includes(perfil)) throw new ErroApi('Perfil inválido.')
-  if (id === eu.id && perfil !== 'admin') throw new ErroApi('Você não pode tirar seu próprio acesso de administrador.')
-  const alvo = db.usuarios.find((u) => u.id === id)
-  if (!alvo) throw new ErroApi('Usuário não encontrado.')
-  alvo.perfil = perfil
-  persistir()
-}
-export async function resetarSenha(id: string, senha: string) {
-  exigirUsuario('admin')
-  await espera()
-  const alvo = db.usuarios.find((u) => u.id === id)
-  if (!alvo) throw new ErroApi('Usuário não encontrado.')
-  const problema = problemaNaSenha(senha, alvo.email)
-  if (problema) throw new ErroApi(problema)
-  db.senhas[id] = senha
-  alvo.trocarSenha = true
-  persistir()
 }

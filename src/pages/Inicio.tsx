@@ -2,12 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowRight, ClipboardCheck, Plus, ScrollText } from 'lucide-react'
 import * as api from '@/lib/api'
-import { useSessao } from '@/lib/sessao'
 import { Cabecalho, Cartao, Erro, Esqueleto, useTitulo } from '@/components/ui'
 
 export function Inicio() {
   useTitulo('Início')
-  const { usuario, pode } = useSessao()
+  const nome = useQuery({ queryKey: ['avaliador'], queryFn: api.obterAvaliador })
   const q = useQuery({ queryKey: ['contadores'], queryFn: api.contadores })
 
   const cards = q.data
@@ -22,7 +21,7 @@ export function Inicio() {
 
   return (
     <>
-      <Cabecalho titulo={`Olá, ${usuario?.nome.split(' ')[0] ?? ''}`} subtitulo="Acompanhe o andamento da banca e retome de onde parou." />
+      <Cabecalho titulo={nome.data ? `Olá, ${nome.data.split(' ')[0]}` : 'Olá!'} subtitulo="Acompanhe o andamento da banca e retome de onde parou." />
       {q.isError ? <Cartao><Erro erro={q.error} tentarDeNovo={() => q.refetch()} /></Cartao> : (
         <>
           <section aria-labelledby="t-andamento" className="mb-8">
@@ -54,7 +53,7 @@ export function Inicio() {
           <section aria-labelledby="t-atalhos">
             <h2 id="t-atalhos" className="mb-3 font-sans text-[15px] font-semibold">Atalhos</h2>
             <ul className="grid gap-3 md:grid-cols-3">
-              {pode('admin', 'avaliador') && (
+              {(
                 <Atalho para="/projetos/novo" icone={<Plus className="size-5" aria-hidden />} titulo="Cadastrar projeto" texto="Scratch (.sb3) ou GitHub, um a um ou por CSV." />
               )}
               <li>

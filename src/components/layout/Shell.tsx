@@ -1,9 +1,9 @@
-import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
-import { ClipboardCheck, FolderKanban, Home, LogOut, Menu, Monitor, Moon, ScrollText, Sun, Users, X } from 'lucide-react'
+import { Link, Outlet, useRouterState } from '@tanstack/react-router'
+import { useQuery } from '@tanstack/react-query'
+import { ClipboardCheck, FolderKanban, Home, Menu, Monitor, Moon, ScrollText, Settings, Sun, X } from 'lucide-react'
 import { definirTema, useTema, type Tema } from '@/lib/tema'
 import { useEffect, useState } from 'react'
-import { useSessao } from '@/lib/sessao'
-import { perfis } from '@/lib/rotulos'
+import * as api from '@/lib/api'
 import { Botao, cx } from '@/components/ui'
 
 const itens = [
@@ -11,7 +11,7 @@ const itens = [
   { para: '/projetos', rotulo: 'Projetos', icone: FolderKanban },
   { para: '/avaliacoes', rotulo: 'Avaliações', icone: ClipboardCheck },
   { para: '/rubricas', rotulo: 'Rubricas', icone: ScrollText },
-  { para: '/usuarios', rotulo: 'Usuários', icone: Users, admin: true },
+  { para: '/configuracoes', rotulo: 'Configurações', icone: Settings },
 ] as const
 
 export function Marca({ claro = true }: { claro?: boolean }) {
@@ -30,14 +30,13 @@ export function Marca({ claro = true }: { claro?: boolean }) {
 }
 
 function Navegacao({ aoNavegar }: { aoNavegar?: () => void }) {
-  const { usuario, sair } = useSessao()
-  const navegar = useNavigate()
+  const nome = useQuery({ queryKey: ['avaliador'], queryFn: api.obterAvaliador })
   return (
     <div className="flex h-full flex-col">
       <div className="px-5 pb-6 pt-5"><Marca /></div>
       <nav aria-label="Principal" className="flex-1 px-3">
         <ul className="flex flex-col gap-1">
-          {itens.filter((i) => !('admin' in i) || usuario?.perfil === 'admin').map((i) => (
+          {itens.map((i) => (
             <li key={i.para}>
               <Link to={i.para} onClick={aoNavegar} activeOptions={{ exact: 'exato' in i }}
                 className="flex h-11 items-center gap-3 rounded-md px-3 text-[15px] text-[#d7ebef] hover:bg-petroleo-600/60 hover:text-white data-[status=active]:bg-petroleo-600 data-[status=active]:shadow-[inset_3px_0_0_#ffc93c] data-[status=active]:font-semibold data-[status=active]:text-white focus-visible:outline-sol-400">
@@ -48,16 +47,12 @@ function Navegacao({ aoNavegar }: { aoNavegar?: () => void }) {
         </ul>
       </nav>
       <SeletorTema />
-      {usuario && (
-        <div className="border-t border-petroleo-600 p-4">
-          <p className="truncate font-medium text-white">{usuario.nome}</p>
-          <p className="truncate text-[13px] text-[#cfe6ea]">{perfis[usuario.perfil].rotulo} · {usuario.email}</p>
-          <button type="button" onClick={async () => { await sair(); navegar({ to: '/entrar' }) }}
-            className="mt-3 flex h-10 w-full items-center gap-2 rounded-md px-2 text-[14px] text-[#eef7f9] hover:bg-petroleo-600/60 focus-visible:outline-sol-400">
-            <LogOut className="size-4" aria-hidden />Sair
-          </button>
-        </div>
-      )}
+      <div className="border-t border-petroleo-600 p-4">
+        <p className="truncate text-[13px] text-[#cfe6ea]">Avaliando como</p>
+        <Link to="/configuracoes" onClick={aoNavegar} className="block truncate font-medium text-white hover:underline focus-visible:outline-sol-400">
+          {nome.data || 'Informe seu nome'}
+        </Link>
+      </div>
     </div>
   )
 }

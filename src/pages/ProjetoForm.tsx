@@ -144,7 +144,7 @@ function ProjetoForm({ inicial }: { inicial?: api.ProjetoLinha }) {
 
         <Cartao className="grid gap-5 p-5 sm:grid-cols-2">
           <h2 className="font-sans text-[15px] font-semibold sm:col-span-2">Correção</h2>
-          <Campo rotulo="Rubrica" obrigatorio erro={erros.rubricaId}>
+          <Campo rotulo="Rubrica" obrigatorio erro={erros.rubricaId} dica={rubricas.data && !rubricas.data.length ? 'Nenhuma rubrica cadastrada ainda. Crie uma em Rubricas antes de cadastrar projetos.' : undefined}>
             {(p) => (
               <Selecao {...p} value={v.rubricaId} onChange={set('rubricaId')}>
                 <option value="">Escolha</option>
@@ -201,9 +201,11 @@ function ZonaArquivo({ arquivo, atual, erro, aoEscolher, progresso }: { arquivo:
 
 function ImportarCsv({ aberto, aoMudar }: { aberto: boolean; aoMudar: (v: boolean) => void }) {
   const [linhas, setLinhas] = useState<api.LinhaCsv[] | null>(null)
+  const [rubricaId, setRubricaId] = useState('')
+  const rubricas = useQuery({ queryKey: ['rubricas'], queryFn: api.listarRubricas })
   const qc = useQueryClient()
   const importar = useMutation({
-    mutationFn: () => api.importarCsvProjetos(linhas ?? []),
+    mutationFn: () => api.importarCsvProjetos(linhas ?? [], rubricaId),
     onSuccess: (n) => { qc.invalidateQueries(); toast.success(`${n} projetos importados.`); aoMudar(false); setLinhas(null) },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'Falha na importação.'),
   })
@@ -213,8 +215,16 @@ function ImportarCsv({ aberto, aoMudar }: { aberto: boolean; aoMudar: (v: boolea
       descricao="CSV com as colunas projeto, estudante, link e (opcional) NRE. Separador ; ou , é detectado sozinho."
       rodape={<>
         <Botao variante="secundario" onClick={() => aoMudar(false)}>Cancelar</Botao>
-        <Botao disabled={!validas} carregando={importar.isPending} onClick={() => importar.mutate()}>Importar {validas || ''} projetos</Botao>
+        <Botao disabled={!validas || !rubricaId} carregando={importar.isPending} onClick={() => importar.mutate()}>Importar {validas || ''} projetos</Botao>
       </>}>
+      <Campo rotulo="Rubrica dos projetos importados" obrigatorio className="mb-4">
+        {(p) => (
+          <Selecao {...p} value={rubricaId} onChange={(e) => setRubricaId(e.target.value)}>
+            <option value="">Escolha…</option>
+            {rubricas.data?.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
+          </Selecao>
+        )}
+      </Campo>
       <label className="flex flex-col gap-1.5 text-sm font-medium">Arquivo CSV
         <input type="file" accept=".csv,text/csv" className="text-[14px] file:mr-3 file:h-10 file:rounded-md file:border file:border-cinza-300 file:bg-superficie file:px-3 file:font-medium"
           onChange={async (e) => { const f = e.target.files?.[0]; if (f) setLinhas(api.lerCsvProjetos(await f.text())) }} />

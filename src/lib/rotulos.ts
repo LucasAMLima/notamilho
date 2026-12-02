@@ -1,4 +1,4 @@
-import type { Perfil, StatusAvaliacao, StatusProjeto, Subcategoria, TipoProjeto } from './types'
+import type { StatusAvaliacao, StatusProjeto, Subcategoria, TipoProjeto } from './types'
 
 export type Tom = 'neutro' | 'info' | 'aviso' | 'sucesso' | 'erro' | 'destaque'
 
@@ -27,11 +27,6 @@ export const subcategoriaCurta: Record<Subcategoria, string> = {
 
 export const tipos: Record<TipoProjeto, string> = { scratch: 'Scratch', github: 'GitHub' }
 
-export const perfis: Record<Perfil, { rotulo: string; descricao: string }> = {
-  admin: { rotulo: 'Administrador', descricao: 'Tudo, inclusive usuários e rubricas' },
-  avaliador: { rotulo: 'Avaliador', descricao: 'Cadastra projetos e corrige avaliações' },
-  visualizador: { rotulo: 'Visualizador', descricao: 'Só consulta' },
-}
 
 /** Regra do original: 6º/7º = Sub 1; 8º/9º = Sub 2. */
 export function subcategoriaPorAno(ano: number | null): Subcategoria | null {

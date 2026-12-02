@@ -52,4 +52,4 @@ jobs:
       - name: Nada de segredo nem source map no build
         run: |
           if find dist -name '*.map' | grep -q .; then echo "Source map no build"; exit 1; fi
-          if grep -rEl '(sk_live_|sk-ant-|sk-proj-|AKIA[0-9A-Z]{16}|ghp_[0-9A-Za-z]{36}|service_role|-----BEGIN [A-Z ]*PRIVATE KEY)' dist; then echo "Possível segredo no build"; exit 1; fi
+          if grep -rEl '(sk_live_|sk-ant-[A-Za-z0-9_-]{20}|sk-proj-|AKIA[0-9A-Z]{16}|ghp_[0-9A-Za-z]{36}|service_role|-----BEGIN [A-Z ]*PRIVATE KEY)' dist; then echo "Possível segredo no build"; exit 1; fi

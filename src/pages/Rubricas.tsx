@@ -2,18 +2,16 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Plus, ScrollText } from 'lucide-react'
 import * as api from '@/lib/api'
-import { useSessao } from '@/lib/sessao'
 import { Cabecalho, Cartao, Erro, Esqueleto, Selo, Vazio, classeBotao, useTitulo } from '@/components/ui'
 import { fmtPontos, maximoDaRubrica } from '@/lib/nota'
 
 export function Rubricas() {
   useTitulo('Rubricas')
-  const { pode } = useSessao()
   const q = useQuery({ queryKey: ['rubricas'], queryFn: api.listarRubricas })
   return (
     <>
       <Cabecalho titulo="Rubricas" subtitulo="Critérios, níveis e itens usados na correção."
-        acoes={pode('admin') && <Link to="/rubricas/nova" className={classeBotao('primario')}><Plus className="size-4" aria-hidden />Nova rubrica</Link>} />
+        acoes={<Link to="/rubricas/nova" className={classeBotao('primario')}><Plus className="size-4" aria-hidden />Nova rubrica</Link>} />
       {q.isPending ? <div className="grid gap-4 md:grid-cols-2"><Esqueleto className="h-44" /><Esqueleto className="h-44" /></div>
         : q.isError ? <Cartao><Erro erro={q.error} tentarDeNovo={() => q.refetch()} /></Cartao>
         : q.data.length === 0 ? <Cartao><Vazio icone={<ScrollText className="size-6" aria-hidden />} titulo="Nenhuma rubrica" texto="Importe a rubrica oficial com IA ou crie uma do zero." /></Cartao>
@@ -36,7 +34,7 @@ export function Rubricas() {
                     </dl>
                     <div className="mt-4 flex gap-2">
                       <Link to="/rubricas/$id" params={{ id: r.id }} className={classeBotao('secundario', 'sm')}>Abrir<span className="sr-only"> {r.nome}</span></Link>
-                      {pode('admin') && <Link to="/rubricas/$id/editar" params={{ id: r.id }} className={classeBotao('fantasma', 'sm')}>Editar<span className="sr-only"> {r.nome}</span></Link>}
+                      {<Link to="/rubricas/$id/editar" params={{ id: r.id }} className={classeBotao('fantasma', 'sm')}>Editar<span className="sr-only"> {r.nome}</span></Link>}
                     </div>
                   </Cartao>
                 </li>

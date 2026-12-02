@@ -5,14 +5,12 @@ import { useDeferredValue } from 'react'
 import * as api from '@/lib/api'
 import { useFiltroUrl } from '@/lib/filtros'
 import { dataCurta, statusProjeto, subcategoriaCurta, subcategorias, tipos } from '@/lib/rotulos'
-import { useSessao } from '@/lib/sessao'
 import type { StatusProjeto, Subcategoria } from '@/lib/types'
 import { Botao, Cabecalho, CabecalhoOrdenavel, Cartao, Entrada, Erro, EsqueletoLista, Paginacao, Selecao, Selo, Vazio, classeBotao, useTitulo } from '@/components/ui'
 import { fmtPontos } from '@/lib/nota'
 
 export function Projetos() {
   useTitulo('Projetos')
-  const { pode } = useSessao()
   const { f, definir, limpar } = useFiltroUrl({ campo: 'criadoEm', direcao: 'desc' })
   const busca = useDeferredValue(f.busca)
   const filtro: api.FiltroProjetos = { busca, status: f.status as StatusProjeto | '', subcategoria: f.subcategoria as Subcategoria | '', pagina: f.pagina, ordem: f.ordem }
@@ -22,7 +20,7 @@ export function Projetos() {
   return (
     <>
       <Cabecalho titulo="Projetos" subtitulo={q.data ? `${q.data.total} ${filtrando ? 'encontrados' : 'cadastrados'}` : 'Carregando…'}
-        acoes={pode('admin', 'avaliador') && <Link to="/projetos/novo" className={classeBotao('primario')}><Plus className="size-4" aria-hidden />Novo projeto</Link>} />
+        acoes={<Link to="/projetos/novo" className={classeBotao('primario')}><Plus className="size-4" aria-hidden />Novo projeto</Link>} />
 
       <Cartao>
         <div role="search" className="grid gap-3 border-b border-cinza-200 p-4 sm:grid-cols-[minmax(0,1fr)_200px_240px]">
@@ -50,7 +48,7 @@ export function Projetos() {
         {q.isPending ? <EsqueletoLista /> : q.isError ? <Erro erro={q.error} tentarDeNovo={() => q.refetch()} /> : q.data.total === 0 ? (
           filtrando
             ? <Vazio titulo="Nenhum projeto com esses filtros" texto="Tente outro termo ou limpe os filtros." acao={<Botao variante="secundario" onClick={limpar}>Limpar filtros</Botao>} />
-            : <Vazio icone={<FolderPlus className="size-6" aria-hidden />} titulo="Nenhum projeto ainda" texto="Cadastre o primeiro projeto ou importe uma lista de repositórios GitHub." acao={pode('admin', 'avaliador') && <Link to="/projetos/novo" className={classeBotao('primario')}>Novo projeto</Link>} />
+            : <Vazio icone={<FolderPlus className="size-6" aria-hidden />} titulo="Nenhum projeto ainda" texto="Cadastre o primeiro projeto ou importe uma lista de repositórios GitHub." acao={<Link to="/projetos/novo" className={classeBotao('primario')}>Novo projeto</Link>} />
         ) : (
           <div aria-busy={q.isFetching}>
             <table className="hidden w-full text-[14px] md:table">

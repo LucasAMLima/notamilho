@@ -6,7 +6,6 @@ import { toast } from 'sonner'
 import * as api from '@/lib/api'
 import { DESEMPATE_MAXIMO, calcularNota, criterioCompleto, fmtPontos, obrigatoriosFaltando, pontosDoCriterio, sugerirNivel } from '@/lib/nota'
 import { dataHora, statusProjeto, subcategorias, tipos } from '@/lib/rotulos'
-import { useSessao } from '@/lib/sessao'
 import type { Criterio, NotaCriterio, Projeto } from '@/lib/types'
 import { AreaTexto, Botao, Caixa, Cabecalho, Campo, Cartao, Dialogo, Entrada, Erro, EsqueletoLista, Selo, classeBotao, cx, useTitulo } from '@/components/ui'
 import { AnaliseSb3 } from './ProjetoDetalhe'
@@ -43,8 +42,7 @@ const ATALHOS: [string, string][] = [
 
 function Editor({ dados }: { dados: Awaited<ReturnType<typeof api.obterAvaliacao>> }) {
   const { avaliacao: av, projeto, rubrica } = dados
-  const { pode } = useSessao()
-  const somenteLeitura = !pode('admin', 'avaliador')
+  const somenteLeitura = false
   const qc = useQueryClient()
   const navegar = useNavigate()
   const criterios = useMemo(() => [...rubrica.criterios].sort((a, b) => Number(a.desempate) - Number(b.desempate) || a.ordem - b.ordem), [rubrica])
