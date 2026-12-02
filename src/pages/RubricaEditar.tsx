@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import * as api from '@/lib/api'
 import { NOTA_MAXIMA, fmtPontos, maximoDaRubrica, maximosIguais, niveisPadrao, redistribuirIgualmente } from '@/lib/nota'
-import { useSessao } from '@/lib/sessao'
 import type { Criterio, Rubrica } from '@/lib/types'
 import { AreaTexto, Botao, Caixa, Cabecalho, Campo, Cartao, Confirmar, Dialogo, Entrada, Erro, EsqueletoLista, Selo, cx, useTitulo } from '@/components/ui'
 
@@ -21,8 +20,7 @@ export function RubricaEditar() {
 }
 
 function Editor({ inicial }: { inicial: Rubrica }) {
-  const { pode } = useSessao()
-  const ro = !pode('admin')
+  const ro = false
   const qc = useQueryClient()
   const navegar = useNavigate()
   const [r, setR] = useState(inicial)

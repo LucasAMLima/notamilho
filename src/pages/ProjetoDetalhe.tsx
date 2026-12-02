@@ -4,7 +4,6 @@ import { ExternalLink, FileArchive, Pencil, Plus, RefreshCw, Trash2 } from 'luci
 import { toast } from 'sonner'
 import * as api from '@/lib/api'
 import { dataCurta, dataHora, statusProjeto, subcategorias, tipos } from '@/lib/rotulos'
-import { useSessao } from '@/lib/sessao'
 import type { Sb3Evidencias } from '@/lib/types'
 import { Abas, Botao, Cabecalho, Cartao, Confirmar, Erro, EsqueletoLista, Selo, Vazio, classeBotao, useTitulo } from '@/components/ui'
 import { hrefSeguro } from '@/lib/seguranca'
@@ -14,7 +13,6 @@ export function ProjetoDetalhe() {
   const { id } = useParams({ strict: false }) as { id: string }
   const q = useQuery({ queryKey: ['projeto', id], queryFn: () => api.obterProjeto(id) })
   useTitulo(q.data?.projeto.nomeProjeto ?? 'Projeto')
-  const { pode } = useSessao()
   const navegar = useNavigate()
   const qc = useQueryClient()
   const nova = useMutation({
@@ -32,7 +30,7 @@ export function ProjetoDetalhe() {
   if (q.isError) return <Erro erro={q.error} tentarDeNovo={() => q.refetch()} />
   const { projeto: p, avaliacoes } = q.data
   const av = avaliacoes[0]
-  const editor = pode('admin', 'avaliador')
+  const editor = true
 
   return (
     <>

@@ -2,14 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { Pencil } from 'lucide-react'
 import * as api from '@/lib/api'
-import { useSessao } from '@/lib/sessao'
 import { Cabecalho, Cartao, Erro, EsqueletoLista, Selo, classeBotao, useTitulo } from '@/components/ui'
 import { fmtPontos, maximoDaRubrica } from '@/lib/nota'
 
 /** E3: a rubrica abre em modo leitura; editar é uma ação separada. */
 export function RubricaVer() {
   const { id } = useParams({ strict: false }) as { id: string }
-  const { pode } = useSessao()
   const q = useQuery({ queryKey: ['rubrica', id], queryFn: () => api.obterRubrica(id) })
   useTitulo(q.data?.nome ?? 'Rubrica')
   if (q.isPending) return <EsqueletoLista linhas={8} />
@@ -22,7 +20,7 @@ export function RubricaVer() {
     <>
       <Cabecalho titulo={r.nome} migalhas={[{ rotulo: 'Rubricas', para: '/rubricas' }, { rotulo: r.nome }]}
         subtitulo={<span className="flex flex-wrap items-center gap-2"><Selo tom={r.ativa ? 'sucesso' : 'neutro'}>{r.ativa ? 'Ativa' : 'Inativa'}</Selo>Versão {r.versao} · {criterios.length} critérios · nota máxima de <span className="num">{fmtPontos(max)}</span> pontos (desempate incluído)</span>}
-        acoes={pode('admin') && <Link to="/rubricas/$id/editar" params={{ id }} className={classeBotao('primario')}><Pencil className="size-4" aria-hidden />Editar rubrica</Link>} />
+        acoes={<Link to="/rubricas/$id/editar" params={{ id }} className={classeBotao('primario')}><Pencil className="size-4" aria-hidden />Editar rubrica</Link>} />
       {r.descricao && <p className="-mt-2 mb-6 max-w-prose text-cinza-700">{r.descricao}</p>}
 
       <nav aria-label="Critérios desta rubrica" className="mb-5 flex flex-wrap gap-1.5">

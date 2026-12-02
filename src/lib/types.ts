@@ -1,15 +1,3 @@
-export type Perfil = 'admin' | 'avaliador' | 'visualizador'
-
-export interface Usuario {
-  id: string
-  nome: string
-  email: string
-  perfil: Perfil
-  /** Obriga a troca de senha no próximo acesso (criação ou reset). */
-  trocarSenha: boolean
-  criadoEm: string
-}
-
 export type TipoProjeto = 'scratch' | 'github'
 export type Subcategoria = 'scratch_6_7' | 'scratch_8_9' | 'frontend'
 /** Fluxo único (E1): vale para o projeto e para a sua única avaliação (E2). */
@@ -127,6 +115,7 @@ export type AcaoHistorico = 'criada' | 'ia' | 'revisao_manual'
 export interface RegistroHistorico {
   id: string
   avaliacaoId: string
+  /** Nome de quem fez (Configurações → seu nome). */
   usuarioId: string
   acao: AcaoHistorico
   modelo: string | null
