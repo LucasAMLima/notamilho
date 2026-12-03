@@ -260,7 +260,8 @@ z['notamilho-dados.json'] = z['ideathon-dados.json']; delete z['ideathon-dados.j
 fs.writeFileSync(backup, zipSync(z))
 await w.getByRole('button', { name: 'Restaurar uma cópia' }).click()
 await w.getByRole('button', { name: 'Escolher arquivo e restaurar' }).click()
-await w.getByText('Cópia de segurança restaurada.').waitFor()
+// O aviso do passo anterior pode ainda estar na tela: espera os arquivos restaurados.
+for (let i = 0; i < 100 && !fs.existsSync(path.join(pasta3, 'anexos', proj.id, 'ppt.pptx')); i++) await new Promise((r) => setTimeout(r, 100))
 if (!fs.existsSync(path.join(pasta3, 'anexos', proj.id, 'ppt.pptx')) || fs.existsSync(path.join(pasta3, 'notamilho-dados.json'))) throw new Error('não restaurou a cópia antiga')
 passo('pasta e cópia de segurança com o nome antigo abrem e passam para o nome novo')
 await app.close()
