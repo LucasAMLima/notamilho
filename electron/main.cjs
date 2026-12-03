@@ -1,7 +1,7 @@
 /**
- * Processo principal do Notamilho (Electron).
+ * Processo principal do Ideathon (Electron).
  *
- * - Serve o app (dist/) pelo protocolo app://notamilho, com a mesma CSP do site.
+ * - Serve o app (dist/) pelo protocolo app://ideathon, com a mesma CSP do site.
  * - Guarda os dados numa pasta escolhida pelo usuário (config em userData).
  * - Expõe ao app só as operações abaixo, via preload (contextIsolation + sandbox).
  * - Chama a API da IA daqui, com a chave guardada cifrada no computador.
@@ -18,13 +18,43 @@ const anexos = require('./anexos.cjs')
 const claudeCode = require('./claudeCode.cjs')
 
 const ESQUEMA = 'app'
-const HOST = 'notamilho'
+const HOST = 'ideathon'
 const DIST = path.join(__dirname, '..', 'dist')
-const ARQ_DADOS = 'notamilho-dados.json'
+const ARQ_DADOS = 'ideathon-dados.json'
+// Nome antigo do programa: só para trazer os dados de quem já usava a versão anterior.
+const ANTIGO = { perfil: 'Notamilho', arqDados: 'notamilho-dados.json' }
 const EXT_VIDEO = ['mp4', 'm4v', 'mov', 'webm', 'mkv', 'avi', 'wmv']
 
 // Testes automáticos usam um perfil separado (config e chave da IA).
-if (process.env.NOTAMILHO_PERFIL) app.setPath('userData', process.env.NOTAMILHO_PERFIL)
+if (process.env.IDEATHON_PERFIL) app.setPath('userData', process.env.IDEATHON_PERFIL)
+else migrarPerfilAntigo()
+
+/**
+ * Quem usava a versão com o nome antigo tem a configuração (pasta de dados escolhida e chave da IA)
+ * em %APPDATA%\<nome antigo>. Na primeira abertura com o nome novo, copia o necessário para o perfil novo.
+ * O "Local State" guarda a chave do Windows que decifra a chave da IA, por isso vem junto.
+ */
+function migrarPerfilAntigo() {
+  try {
+    const novo = app.getPath('userData')
+    const velho = path.join(app.getPath('appData'), ANTIGO.perfil)
+    if (fs.existsSync(path.join(novo, 'config.json')) || !fs.existsSync(path.join(velho, 'config.json'))) return
+    fs.mkdirSync(novo, { recursive: true })
+    for (const f of ['config.json', 'Local State']) {
+      if (fs.existsSync(path.join(velho, f))) fs.copyFileSync(path.join(velho, f), path.join(novo, f))
+    }
+  } catch { /* sem migração, o programa só pede a pasta de novo */ }
+}
+
+/** Renomeia o arquivo de dados com o nome antigo (e a versão .anterior) para o nome novo, se ainda não houver um. */
+function migrarArquivoDados(pasta) {
+  try {
+    const novo = path.join(pasta, ARQ_DADOS), velho = path.join(pasta, ANTIGO.arqDados)
+    if (fs.existsSync(novo) || !fs.existsSync(velho)) return
+    fs.renameSync(velho, novo)
+    if (fs.existsSync(`${velho}.anterior`) && !fs.existsSync(`${novo}.anterior`)) fs.renameSync(`${velho}.anterior`, `${novo}.anterior`)
+  } catch { /* fica como está; a leitura avisa se não achar os dados */ }
+}
 
 protocol.registerSchemesAsPrivileged([{ scheme: ESQUEMA, privileges: { standard: true, secure: true, supportFetchAPI: true } }])
 
@@ -44,7 +74,9 @@ let config = {}
 
 function pastaDados() {
   const p = config.pasta
-  return p && fs.existsSync(p) ? p : null
+  if (!p || !fs.existsSync(p)) return null
+  migrarArquivoDados(p)
+  return p
 }
 function exigirPasta() {
   const p = pastaDados()
@@ -66,7 +98,7 @@ let janela = null
 function criarJanela() {
   janela = new BrowserWindow({
     width: 1360, height: 860, minWidth: 900, minHeight: 600,
-    title: 'Notamilho', backgroundColor: '#f7f5ef', show: false,
+    title: 'Ideathon', backgroundColor: '#f7f5ef', show: false,
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -83,7 +115,7 @@ function criarJanela() {
     if (!url.startsWith(`${ESQUEMA}://${HOST}/`)) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url) }
   })
   janela.webContents.session.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))
-  const dev = process.env.NOTAMILHO_DEV_URL
+  const dev = process.env.IDEATHON_DEV_URL
   janela.loadURL(dev || `${ESQUEMA}://${HOST}/`)
 }
 
@@ -110,7 +142,7 @@ function ipc(canal, fn) {
   ipcMain.handle(canal, async (evento, ...args) => {
     // Só a janela do próprio app pode chamar.
     const origem = evento.senderFrame?.url ?? ''
-    if (!origem.startsWith(`${ESQUEMA}://${HOST}/`) && !(process.env.NOTAMILHO_DEV_URL && origem.startsWith(process.env.NOTAMILHO_DEV_URL))) throw new Error('Origem não permitida.')
+    if (!origem.startsWith(`${ESQUEMA}://${HOST}/`) && !(process.env.IDEATHON_DEV_URL && origem.startsWith(process.env.IDEATHON_DEV_URL))) throw new Error('Origem não permitida.')
     return fn(...args)
   })
 }
@@ -120,19 +152,20 @@ function registrarOperacoes() {
   ipc('pasta:abrir', () => shell.openPath(exigirPasta()))
 
   /**
-   * Escolhe a pasta de dados. Se a pasta nova já tem dados do Notamilho, passa a usá-los.
+   * Escolhe a pasta de dados. Se a pasta nova já tem dados do Ideathon, passa a usá-los.
    * Se está vazia e havia uma pasta anterior, copia os dados atuais para ela.
    */
   ipc('pasta:escolher', async () => {
-    const sugestao = pastaDados() ?? path.join(app.getPath('documents'), 'Notamilho')
+    const sugestao = pastaDados() ?? path.join(app.getPath('documents'), 'Ideathon')
     const r = await dialog.showOpenDialog(janela, {
-      title: 'Escolha onde guardar os dados do Notamilho',
+      title: 'Escolha onde guardar os dados do Ideathon',
       defaultPath: sugestao, buttonLabel: 'Usar esta pasta',
       properties: ['openDirectory', 'createDirectory', 'promptToCreate'],
     })
     if (r.canceled || !r.filePaths[0]) return null
     const nova = r.filePaths[0]
     await fsp.mkdir(nova, { recursive: true })
+    migrarArquivoDados(nova)
     const anterior = pastaDados()
     const jaTemDados = fs.existsSync(path.join(nova, ARQ_DADOS))
     let acao = jaTemDados ? 'abriu' : 'nova'
@@ -182,8 +215,8 @@ function registrarOperacoes() {
     const pasta = exigirPasta()
     const hoje = new Date().toISOString().slice(0, 10)
     const r = await dialog.showSaveDialog(janela, {
-      title: 'Salvar cópia de segurança', defaultPath: path.join(app.getPath('documents'), `notamilho-backup-${hoje}.zip`),
-      filters: [{ name: 'Cópia de segurança do Notamilho', extensions: ['zip'] }],
+      title: 'Salvar cópia de segurança', defaultPath: path.join(app.getPath('documents'), `ideathon-backup-${hoje}.zip`),
+      filters: [{ name: 'Cópia de segurança do Ideathon', extensions: ['zip'] }],
     })
     if (r.canceled || !r.filePath) return null
     await backup.exportar(pasta, ARQ_DADOS, r.filePath)
@@ -193,10 +226,10 @@ function registrarOperacoes() {
     const pasta = exigirPasta()
     const r = await dialog.showOpenDialog(janela, {
       title: 'Restaurar cópia de segurança', properties: ['openFile'],
-      filters: [{ name: 'Cópia de segurança do Notamilho', extensions: ['zip'] }],
+      filters: [{ name: 'Cópia de segurança do Ideathon', extensions: ['zip'] }],
     })
     if (r.canceled || !r.filePaths[0]) return false
-    await backup.restaurar(r.filePaths[0], pasta, ARQ_DADOS)
+    await backup.restaurar(r.filePaths[0], pasta, ARQ_DADOS, [ANTIGO.arqDados])
     return true
   })
 
@@ -244,7 +277,7 @@ app.on('window-all-closed', () => app.quit())
 
 app.whenReady().then(() => {
   config = lerConfig()
-  if (!process.env.NOTAMILHO_DEV_URL) Menu.setApplicationMenu(null)
+  if (!process.env.IDEATHON_DEV_URL) Menu.setApplicationMenu(null)
   servirApp()
   registrarOperacoes()
   criarJanela()

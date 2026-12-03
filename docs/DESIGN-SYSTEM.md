@@ -1,4 +1,4 @@
-# Design system "Colheita" (Notamilho)
+# Design system "Colheita" (Ideathon)
 
 Sensação: escolar e acolhedor, com contraste firme. Azul-petróleo como base, amarelo-sol nos destaques e cantos bem arredondados. Escolhida pelo Lucas em 01/12/2026 (substitui a direção A, Caderno de campo).
 

@@ -17,7 +17,7 @@ export const SENHA_MAX = 128
 const COMUNS = new Set([
   '12345678', '123456789', '1234567890', '87654321', '11111111', '00000000', 'password', 'password1',
   'senha123', 'senha1234', 'qwerty123', 'abc12345', 'abcd1234', 'iloveyou', 'admin123', 'mudar123',
-  'agrinho', 'agrinho1', 'agrinho123', 'agrinho2026', 'notamilho', 'temporaria', 'temporaria1',
+  'agrinho', 'agrinho1', 'agrinho123', 'agrinho2026', 'ideathon', 'temporaria', 'temporaria1',
 ])
 
 /** Mensagem do primeiro problema da senha, ou null se estiver ok. */

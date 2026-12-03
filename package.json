@@ -1,5 +1,5 @@
 {
-  "name": "notamilho",
+  "name": "ideathon",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -42,14 +42,14 @@
     "typescript-eslint": "^8.74.0",
     "vite": "^8.4.0"
   },
-  "productName": "Notamilho",
-  "description": "Notamilho: avaliação de projetos do Agrinho, direto no seu computador.",
-  "author": "Notamilho",
+  "productName": "Ideathon",
+  "description": "Ideathon: avaliação de projetos do Agrinho, direto no seu computador.",
+  "author": "Ideathon",
   "main": "electron/main.cjs",
   "build": {
-    "appId": "br.notamilho.app",
-    "productName": "Notamilho",
-    "copyright": "Notamilho",
+    "appId": "br.ideathon.app",
+    "productName": "Ideathon",
+    "copyright": "Ideathon",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -72,7 +72,7 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "Notamilho-Setup-${version}.${ext}"
+      "artifactName": "Ideathon-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -80,11 +80,13 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Notamilho",
+      "shortcutName": "Ideathon",
       "deleteAppDataOnUninstall": false,
       "language": "1046",
       "installerIcon": "build/icon.ico",
-      "uninstallerIcon": "build/icon.ico"
+      "uninstallerIcon": "build/icon.ico",
+      "guid": "3f0206b2-ce9d-577d-aeb6-00d18b7ba0a3",
+      "include": "build/installer.nsh"
     }
   },
   "overrides": {

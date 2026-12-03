@@ -1,7 +1,7 @@
 /**
  * Correção com o plano Claude (Pro/Max) usando o Claude Code instalado no computador.
  *
- * O Notamilho roda o Claude Code em modo não interativo (`claude -p`), numa pasta
+ * O Ideathon roda o Claude Code em modo não interativo (`claude -p`), numa pasta
  * temporária com só os arquivos necessários (rubrica e a parte do projeto), com
  * apenas a ferramenta de leitura (Read) liberada e sem MCP, plugins ou configurações
  * do usuário. A resposta sai em JSON validado pelo esquema (--json-schema).
@@ -21,7 +21,7 @@ const LIMITE_TEMPO = 15 * 60 * 1000
 /** Comando para rodar o Claude Code: {arquivo, prefixo, shell} ou null se não estiver instalado. */
 function localizar() {
   // Testes automáticos: um script .js no lugar do Claude Code, rodado pelo Node do próprio Electron.
-  const falso = process.env.NOTAMILHO_CLAUDE_JS
+  const falso = process.env.IDEATHON_CLAUDE_JS
   if (falso) return { arquivo: process.execPath, prefixo: [falso], shell: false, env: { ELECTRON_RUN_AS_NODE: '1' }, mostrar: falso }
   const casa = os.homedir()
   const pastasPath = (process.env.PATH ?? process.env.Path ?? '').split(path.delimiter).filter(Boolean)
@@ -46,7 +46,7 @@ function localizar() {
 const aspasWin = (a) => `"${String(a).replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`
 
 function iniciar(cmd, args, opcoes = {}) {
-  const env = { ...process.env, ...cmd.env, CLAUDE_CODE_ENTRYPOINT: 'notamilho' }
+  const env = { ...process.env, ...cmd.env, CLAUDE_CODE_ENTRYPOINT: 'ideathon' }
   delete env.ANTHROPIC_API_KEY // usa o login do plano, nunca uma chave solta no ambiente
   const todos = [...cmd.prefixo, ...args]
   if (cmd.shell) {
@@ -134,7 +134,7 @@ exports.pedirJson = async ({ prompt, arquivos, esquema, aoProgresso = () => {} }
   const cmd = localizar()
   if (!cmd) throw new Error('O Claude Code não foi encontrado neste computador. Veja em Configurações como instalar.')
   const json = esquemaSeguro(esquema)
-  const pasta = await fsp.mkdtemp(path.join(os.tmpdir(), 'notamilho-correcao-'))
+  const pasta = await fsp.mkdtemp(path.join(os.tmpdir(), 'ideathon-correcao-'))
   const estado = { processo: null, cancelado: false }
   atual = estado
   try {

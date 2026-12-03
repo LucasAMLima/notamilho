@@ -2,7 +2,7 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Design system "Colheita" (Notamilho)
+/* Design system "Colheita" (Ideathon)
    Azul petróleo + amarelo sol, Plus Jakarta Sans, cantos arredondados.
    Contraste AA verificado (ver docs/DESIGN-SYSTEM.md). */
 @theme {

@@ -1,4 +1,4 @@
-/** Ponte entre o app e o processo principal: só estas funções ficam visíveis em window.notamilho. */
+/** Ponte entre o app e o processo principal: só estas funções ficam visíveis em window.ideathon. */
 const { contextBridge, ipcRenderer, webUtils } = require('electron')
 
 const chamar = async (canal, ...args) => {
@@ -8,7 +8,7 @@ const chamar = async (canal, ...args) => {
   }
 }
 
-contextBridge.exposeInMainWorld('notamilho', {
+contextBridge.exposeInMainWorld('ideathon', {
   pastaAtual: () => chamar('pasta:atual'),
   escolherPasta: () => chamar('pasta:escolher'),
   abrirPasta: () => chamar('pasta:abrir'),
