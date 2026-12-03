@@ -2,13 +2,13 @@ import { NOTA_MAXIMA, calcularNota } from './nota'
 import { PARTES, type Cenario, type Configuracao, type NotaCriterio, type Parte, type Projeto, type Rubrica } from './types'
 
 /**
- * Distribuição dos 100 pontos entre PDF, apresentação (PPT) e vídeo.
+ * Distribuição dos 100 pontos entre os arquivos do projeto.
  *
- * - Pesos: quanto vale cada parte quando os três arquivos vieram (somam 100).
- * - Cenários: as 7 combinações de arquivos presentes. Por padrão, os pontos de
- *   quem falta são redistribuídos entre os presentes, na proporção dos pesos.
- *   Cada cenário pode ser personalizado nas Configurações (soma até 100).
- * - Nota de uma parte = (nota da rubrica ÷ máximo da rubrica) × pontos da parte.
+ * Só existem 5 combinações de arquivos:
+ * - PDF + vídeo e PPT + vídeo: valem 50 + 50 por padrão (editável em Configurações, somando 100);
+ * - só PDF, só PPT ou só vídeo: o projeto é rejeitado.
+ * PDF e PPT juntos não são aceitos (o cadastro pede só um dos dois).
+ * Nota de uma parte = (nota da rubrica ÷ máximo da rubrica) × pontos da parte.
  */
 export const NOMES_PARTE: Record<Parte, string> = { pdf: 'PDF', ppt: 'Apresentação (PPT)', video: 'Vídeo' }
 /** Com a preposição certa: "rubrica do PDF", "da apresentação", "no vídeo". */
@@ -18,44 +18,49 @@ export const NOMES_CURTOS: Record<Parte, string> = { pdf: 'PDF', ppt: 'PPT', vid
 /** Partes que a IA pode corrigir; o vídeo é só do professor. */
 export const PARTES_COM_IA: Parte[] = ['pdf', 'ppt']
 
-export const PESOS_PADRAO: Record<Parte, number> = { pdf: 30, ppt: 30, video: 40 }
-
 export const chaveCenario = (presentes: Parte[]) => PARTES.filter((p) => presentes.includes(p)).join('+')
 
-/** As 7 combinações possíveis, da mais completa para a menor. */
-export const CENARIOS: Parte[][] = [
-  ['pdf', 'ppt', 'video'], ['pdf', 'ppt'], ['pdf', 'video'], ['ppt', 'video'], ['pdf'], ['ppt'], ['video'],
-]
+/** Combinações que podem ser corrigidas, com os pontos padrão. */
+export const PONTOS_PADRAO: Record<string, Partial<Record<Parte, number>>> = {
+  'pdf+video': { pdf: 50, video: 50 },
+  'ppt+video': { ppt: 50, video: 50 },
+}
+export const CENARIOS_VALIDOS: Parte[][] = [['pdf', 'video'], ['ppt', 'video']]
+/** As 5 combinações possíveis, como aparecem em Configurações. */
+export const CENARIOS: Parte[][] = [...CENARIOS_VALIDOS, ['pdf'], ['ppt'], ['video']]
 
-const meio = (n: number) => Math.round(n * 2) / 2
+export type SituacaoArquivos = 'valido' | 'rejeitado' | 'pdf_e_ppt' | 'vazio'
 
-/** Redistribuição proporcional aos pesos, em meios pontos, somando 100. */
-export function cenarioPadrao(pesos: Record<Parte, number>, presentes: Parte[]): Partial<Record<Parte, number>> {
-  const ps = PARTES.filter((p) => presentes.includes(p))
-  if (!ps.length) return {}
-  const soma = ps.reduce((a, p) => a + Math.max(0, pesos[p]), 0)
-  const r: Partial<Record<Parte, number>> = {}
-  for (const p of ps) r[p] = meio(soma > 0 ? (Math.max(0, pesos[p]) / soma) * NOTA_MAXIMA : NOTA_MAXIMA / ps.length)
-  // Ajusta o arredondamento na maior parte para fechar 100
-  const total = ps.reduce((a, p) => a + (r[p] ?? 0), 0)
-  const maior = ps.reduce((a, p) => ((r[p] ?? 0) > (r[a] ?? 0) ? p : a), ps[0])
-  r[maior] = meio((r[maior] ?? 0) + NOTA_MAXIMA - total)
-  return r
+/** Em qual das combinações o projeto está. */
+export function situacaoDosArquivos(presentes: Parte[]): SituacaoArquivos {
+  if (!presentes.length) return 'vazio'
+  if (presentes.includes('pdf') && presentes.includes('ppt')) return 'pdf_e_ppt'
+  if (presentes.length === 1) return 'rejeitado'
+  return 'valido'
+}
+
+/** Explicação para o professor de por que o projeto não pode ser corrigido. */
+export function motivoDaSituacao(presentes: Parte[]): string | null {
+  const s = situacaoDosArquivos(presentes)
+  if (s === 'vazio') return 'O projeto ainda não tem arquivos. Anexe o PDF ou o PPT e o vídeo na edição do projeto.'
+  if (s === 'pdf_e_ppt') return 'O projeto tem PDF e PPT. Só um dos dois é aceito: deixe o PDF ou o PPT, junto com o vídeo.'
+  if (s === 'rejeitado') return `Projeto rejeitado: veio só ${presentes[0] === 'video' ? 'o vídeo' : presentes[0] === 'pdf' ? 'o PDF' : 'o PPT'}. É preciso o PDF ou o PPT junto com o vídeo.`
+  return null
 }
 
 export function configuracaoPadrao(): Configuracao {
-  return { pesos: { ...PESOS_PADRAO }, cenarios: {}, rubricas: {} }
+  return { cenarios: Object.fromEntries(Object.entries(PONTOS_PADRAO).map(([k, v]) => [k, { pontos: { ...v } }])), rubricas: {} }
 }
 
-/** Pontos de cada parte num cenário, seguindo a configuração. */
+/** Pontos de cada parte na combinação do projeto; vazio se a combinação não vale nota. */
 export function pontosDoCenario(cfg: Configuracao, presentes: Parte[]): Partial<Record<Parte, number>> {
-  const c: Cenario | undefined = cfg.cenarios[chaveCenario(presentes)]
-  if (c?.personalizado) {
-    const r: Partial<Record<Parte, number>> = {}
-    for (const p of PARTES) if (presentes.includes(p)) r[p] = c.pontos[p] ?? 0
-    return r
-  }
-  return cenarioPadrao(cfg.pesos, presentes)
+  if (situacaoDosArquivos(presentes) !== 'valido') return {}
+  const k = chaveCenario(presentes)
+  const c: Cenario | undefined = cfg.cenarios[k]
+  const base = PONTOS_PADRAO[k] ?? {}
+  const r: Partial<Record<Parte, number>> = {}
+  for (const p of PARTES) if (presentes.includes(p)) r[p] = c?.pontos[p] ?? base[p] ?? 0
+  return r
 }
 
 export function partesPresentes(p: Pick<Projeto, 'pdf' | 'ppt' | 'video'>): Parte[] {
@@ -64,22 +69,17 @@ export function partesPresentes(p: Pick<Projeto, 'pdf' | 'ppt' | 'video'>): Part
 
 /** Confere a configuração; devolve a mensagem do primeiro problema ou null. */
 export function problemaNaConfiguracao(cfg: Configuracao): string | null {
-  for (const p of PARTES) {
-    const v = cfg.pesos[p]
-    if (!Number.isFinite(v) || v < 0 || v > NOTA_MAXIMA) return `Peso inválido em ${NOMES_PARTE[p]}.`
-  }
-  const soma = PARTES.reduce((a, p) => a + cfg.pesos[p], 0)
-  if (Math.abs(soma - NOTA_MAXIMA) > 0.001) return `Os pesos somam ${soma} e precisam somar ${NOTA_MAXIMA}.`
-  for (const ps of CENARIOS) {
+  for (const ps of CENARIOS_VALIDOS) {
+    const nome = ps.map((x) => NOMES_CURTOS[x]).join(' + ')
     const c = cfg.cenarios[chaveCenario(ps)]
-    if (!c?.personalizado) continue
+    if (!c) return `Faltam os pontos de ${nome}.`
     let total = 0
     for (const p of ps) {
-      const v = c.pontos[p] ?? 0
-      if (!Number.isFinite(v) || v < 0) return `Valor inválido no cenário ${ps.map((x) => NOMES_CURTOS[x]).join(' + ')}.`
+      const v = c.pontos[p]
+      if (v === undefined || !Number.isFinite(v) || v < 0) return `Valor inválido em ${nome}.`
       total += v
     }
-    if (total > NOTA_MAXIMA + 0.001) return `O cenário ${ps.map((x) => NOMES_CURTOS[x]).join(' + ')} soma ${total} e passa de ${NOTA_MAXIMA}.`
+    if (Math.abs(total - NOTA_MAXIMA) > 0.001) return `${nome} soma ${total} e precisa somar ${NOTA_MAXIMA}.`
   }
   return null
 }

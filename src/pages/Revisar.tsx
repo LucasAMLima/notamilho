@@ -25,7 +25,23 @@ export function Revisar() {
   useTitulo(q.data ? `Revisar: ${q.data.projeto.nomeProjeto}` : 'Revisar avaliação')
   if (q.isPending) return <EsqueletoLista linhas={10} />
   if (q.isError) return <Erro erro={q.error} tentarDeNovo={() => q.refetch()} />
+  if (q.data.motivo) return <SemCorrecao projeto={q.data.projeto} motivo={q.data.motivo} />
   return <Editor key={`${id}-${q.data.avaliacao.atualizadoEm}`} dados={q.data} />
+}
+
+/** Projeto numa combinação de arquivos que não vale nota (um arquivo só, nenhum, ou PDF e PPT juntos). */
+function SemCorrecao({ projeto, motivo }: { projeto: { id: string; nomeProjeto: string }; motivo: string }) {
+  return (
+    <>
+      <Cabecalho titulo="Revisar avaliação" subtitulo={projeto.nomeProjeto}
+        migalhas={[{ rotulo: 'Avaliações', para: '/avaliacoes' }, { rotulo: projeto.nomeProjeto, para: '/projetos/$id', params: { id: projeto.id } }, { rotulo: 'Revisar' }]} />
+      <Cartao className="flex flex-col items-start gap-3 p-6">
+        <p role="alert" className="flex items-start gap-2 text-[15px] text-erro-700"><AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden />{motivo}</p>
+        <p className="text-[14px] text-cinza-700">Só PDF + vídeo ou PPT + vídeo podem ser corrigidos. Ao completar os arquivos, a avaliação volta para correção.</p>
+        <Link to="/projetos/$id/editar" params={{ id: projeto.id }} className={classeBotao('primario')}>Editar arquivos do projeto</Link>
+      </Cartao>
+    </>
+  )
 }
 
 function lerRascunho(id: string, depoisDe: string, partes: Parte[]): Rascunho | null {

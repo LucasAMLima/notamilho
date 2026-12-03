@@ -1,5 +1,5 @@
 /**
- * Teste de ponta a ponta do programa (Electron), sem rede e sem IA: PDF, PPT e vídeo, pontos por parte, cópia de segurança.
+ * Teste de ponta a ponta do programa (Electron), sem rede e sem IA: PDF ou PPT + vídeo, combinações rejeitadas, pontos por parte, cópia de segurança.
  * Uso: npm run build && xvfb-run -a node testes/programa.mjs   (no Windows: node testes/programa.mjs)
  */
 import { _electron as electron } from 'playwright-core'
@@ -70,22 +70,24 @@ await w.getByRole('button', { name: 'Salvar rubrica' }).click()
 await w.getByText('Rubrica salva').first().waitFor()
 passo('rubrica criada do zero e salva')
 
-/* 3. Configurações: rubrica de cada parte e um cenário personalizado */
+/* 3. Configurações: rubrica de cada parte e pontos das combinações */
 const dados = () => JSON.parse(fs.readFileSync(path.join(pasta, 'notamilho-dados.json'), 'utf8'))
 await w.getByRole('link', { name: 'Configurações' }).first().click()
 for (const parte of ['do PDF', 'da Apresentação \\(PPT\\)', 'do Vídeo']) await w.getByRole('combobox', { name: new RegExp(`^Rubrica ${parte}`) }).selectOption({ index: 1 })
-const linhaPdfPpt = w.locator('tr[data-cenario="pdf+ppt"]')
-await linhaPdfPpt.getByRole('checkbox').check()
-await linhaPdfPpt.getByRole('textbox', { name: /^PDF/ }).fill('50')
-await linhaPdfPpt.getByRole('textbox', { name: /^PPT/ }).fill('40')
+for (const k of ['pdf', 'ppt', 'video']) await w.locator(`tr[data-cenario="${k}"]`).getByText('Rejeitado').waitFor()
+const linhaPdfVideo = w.locator('tr[data-cenario="pdf+video"]')
+await linhaPdfVideo.getByRole('textbox', { name: /^PDF/ }).fill('70')
+await w.getByText('PDF + Vídeo soma 120 e precisa somar 100.').waitFor()
+await linhaPdfVideo.getByRole('textbox', { name: /^PDF/ }).fill('60')
+await linhaPdfVideo.getByRole('textbox', { name: /^Vídeo/ }).fill('40')
 await foto(w, '03-configuracoes-pontos')
 await w.getByRole('button', { name: 'Salvar distribuição' }).click()
 await w.getByText('Distribuição de pontos salva.').waitFor()
 const cfg = dados().configuracao
-if (cfg.pesos.pdf !== 30 || cfg.pesos.ppt !== 30 || cfg.pesos.video !== 40) throw new Error('pesos padrão errados: ' + JSON.stringify(cfg.pesos))
-if (cfg.cenarios['pdf+ppt']?.pontos.pdf !== 50 || cfg.cenarios['pdf+ppt']?.pontos.ppt !== 40) throw new Error('cenário não salvo: ' + JSON.stringify(cfg.cenarios))
+if (cfg.pesos !== undefined) throw new Error('pesos antigos continuam na configuração')
+if (JSON.stringify(cfg.cenarios) !== JSON.stringify({ 'pdf+video': { pontos: { pdf: 60, video: 40 } }, 'ppt+video': { pontos: { ppt: 50, video: 50 } } })) throw new Error('combinações não salvas: ' + JSON.stringify(cfg.cenarios))
 if (!cfg.rubricas.pdf || !cfg.rubricas.ppt || !cfg.rubricas.video) throw new Error('rubricas por parte não salvas')
-passo('configurações: rubrica por parte, pesos 30/30/40 e cenário PDF+PPT personalizado (50/40)')
+passo('configurações: 5 combinações (3 rejeitadas), soma 100 obrigatória, PDF + Vídeo 60/40 e PPT + Vídeo 50/50 salvos')
 await w.getByTestId('situacao-claude-code').getByText('Instalado (versão 9.9.9)').waitFor()
 await w.getByTestId('situacao-claude-code').getByText('Conectado à sua conta Claude').waitFor()
 await w.getByRole('radio', { name: /Chave de API/ }).click()
@@ -94,7 +96,7 @@ await w.getByRole('radio', { name: /Plano Claude/ }).click()
 await w.getByTestId('situacao-claude-code').waitFor()
 passo('IA: plano Claude (Claude Code) é o padrão, detectado e conectado; dá para trocar para chave de API')
 
-/* 4. Projeto com PDF, PPT e vídeo por link */
+/* 4. Projeto com PDF e vídeo por link (PDF e PPT juntos são recusados) */
 await w.getByRole('link', { name: 'Projetos' }).first().click()
 await w.getByRole('link', { name: 'Novo projeto' }).first().click()
 await w.getByLabel('Nome do projeto').fill('Horta que conversa')
@@ -109,12 +111,17 @@ await w.getByText(/Arquivos .ppt antigos não são aceitos/).first().waitFor()
 passo('apresentação .ppt antiga é recusada com orientação')
 await w.getByLabel('Apresentação (PPT)').setInputFiles(pptx)
 await w.getByRole('button', { name: 'Cadastrar projeto' }).click()
+await w.getByText('Envie o PDF ou o PPT, não os dois. Remova um deles.').waitFor()
+if (dados().projetos.length) throw new Error('projeto com PDF e PPT foi gravado')
+passo('PDF e PPT juntos são recusados no cadastro')
+await w.getByRole('button', { name: 'Cancelar troca' }).nth(1).click()
+await w.getByRole('button', { name: 'Cadastrar projeto' }).click()
 await w.getByRole('heading', { name: 'Horta que conversa' }).waitFor()
 const proj = dados().projetos[0]
-if (!fs.existsSync(path.join(pasta, 'anexos', proj.id, 'pdf.pdf')) || !fs.existsSync(path.join(pasta, 'anexos', proj.id, 'ppt.pptx'))) throw new Error('anexos não copiados')
+if (!fs.existsSync(path.join(pasta, 'anexos', proj.id, 'pdf.pdf')) || proj.ppt) throw new Error('anexos errados')
 if (proj.video?.tipo !== 'link' || proj.video.endereco !== 'https://youtu.be/exemplo123') throw new Error('vídeo não salvo como link: ' + JSON.stringify(proj.video))
-await w.getByText(/PDF 30 · PPT 30 · Vídeo 40/).waitFor()
-passo('projeto cadastrado; PDF e PPT copiados para a pasta, vídeo guardado como link; vale 30/30/40')
+await w.getByText(/PDF 60 · Vídeo 40/).waitFor()
+passo('projeto cadastrado com PDF + vídeo; PDF copiado para a pasta, vídeo guardado como link; vale 60/40')
 await foto(w, '04-projeto')
 
 /* 5. Correção por parte */
@@ -128,7 +135,7 @@ if (!pedido.arquivos.includes('documento-1.pdf') || !pedido.args.includes('--jso
 if (/Ana Teste/.test(pedido.entrada)) throw new Error('nome do estudante foi no pedido')
 await foto(w, '05-console-claude-code')
 passo('Avaliar com IA pelo Claude Code: lê o PDF numa pasta temporária, mostra o andamento e aplica a nota')
-// Nível máximo em todos os critérios das três partes, pelo teclado
+// Nível máximo em todos os critérios das duas partes, pelo teclado
 await w.getByRole('heading', { name: 'Horta que conversa' }).click()
 for (let k = 0; k < 30 && !(await w.getByRole('heading', { name: 'Conclusão' }).isVisible()); k++) {
   await w.keyboard.press('4'); await w.keyboard.press('n')
@@ -139,42 +146,83 @@ await w.getByRole('radio', { name: /^Revisado/ }).check()
 await w.getByRole('button', { name: 'Salvar', exact: true }).click()
 await w.getByText(/Avaliação salva. Nota final/).first().waitFor()
 const av = dados().avaliacoes[0]
-if (JSON.stringify(av.distribuicao) !== JSON.stringify({ pdf: 30, ppt: 30, video: 40 })) throw new Error('distribuição errada: ' + JSON.stringify(av.distribuicao))
-if (!av.partes.pdf || !av.partes.ppt || !av.partes.video) throw new Error('faltou parte na avaliação')
+if (JSON.stringify(av.distribuicao) !== JSON.stringify({ pdf: 60, video: 40 })) throw new Error('distribuição errada: ' + JSON.stringify(av.distribuicao))
+if (!av.partes.pdf || av.partes.ppt || !av.partes.video) throw new Error('partes erradas na avaliação: ' + Object.keys(av.partes))
 if (!(av.notaFinal > 0 && av.notaFinal <= 100)) throw new Error('nota final inválida: ' + av.notaFinal)
-passo(`avaliação por parte salva (nota final ${av.notaFinal})`)
+passo(`avaliação de PDF + vídeo salva (nota final ${av.notaFinal})`)
 
-/* 6. Sem vídeo: usa o cenário personalizado */
-await w.goto(`app://notamilho/projetos/${proj.id}/editar`).catch(() => {})
-await w.getByRole('heading', { name: 'Editar projeto' }).waitFor()
+/* 6. Troca o PDF pelo PPT: a nota segue PPT + Vídeo (50/50) */
+const editar = async () => {
+  await w.goto(`app://notamilho/projetos/${proj.id}/editar`).catch(() => {})
+  await w.getByRole('heading', { name: 'Editar projeto' }).waitFor()
+}
+await editar()
+await w.getByRole('button', { name: 'Remover' }).first().click()
+await w.getByLabel('Apresentação (PPT)').setInputFiles(pptx)
+await w.getByRole('button', { name: 'Salvar alterações' }).click()
+await w.getByRole('tab', { name: 'Visão geral' }).click()
+await w.getByText(/PPT 50 · Vídeo 50/).waitFor()
+const av2 = dados().avaliacoes[0]
+if (JSON.stringify(av2.distribuicao) !== JSON.stringify({ ppt: 50, video: 50 }) || !(av2.notaFinal > 0 && av2.notaFinal <= 50)) throw new Error('nota não recalculada: ' + av2.notaFinal + ' ' + JSON.stringify(av2.distribuicao))
+passo(`trocando o PDF pelo PPT, vale PPT 50 + Vídeo 50 e a nota é recalculada (${av2.notaFinal}, PPT ainda sem correção)`)
+
+/* 7. Sem o vídeo: rejeitado pelo programa; com o vídeo de volta, volta para correção */
+await editar()
 await w.getByLabel('Link do vídeo').fill('')
 await w.getByRole('button', { name: 'Salvar alterações' }).click()
 await w.getByRole('tab', { name: 'Visão geral' }).click()
-await w.getByText(/PDF 50 · PPT 40/).waitFor()
-if (dados().projetos[0].video !== null) throw new Error('vídeo não removido')
-const av2 = dados().avaliacoes[0]
-if (av2.notaFinal !== 90 || JSON.stringify(av2.distribuicao) !== JSON.stringify({ pdf: 50, ppt: 40 })) throw new Error('nota não recalculada: ' + av2.notaFinal + ' ' + JSON.stringify(av2.distribuicao))
-passo('sem o vídeo, o projeto passa a valer PDF 50 + PPT 40 (cenário personalizado) e a nota vira 90')
+await w.getByText('Projeto rejeitado: veio só o PPT. É preciso o PDF ou o PPT junto com o vídeo.').waitFor()
+const av3 = dados().avaliacoes[0]
+if (av3.status !== 'rejeitado' || !av3.rejeitadoAutomatico || av3.notaFinal !== null || dados().projetos[0].status !== 'rejeitado') throw new Error('não rejeitou sem o vídeo: ' + JSON.stringify(av3))
+await w.goto(`app://notamilho/avaliacoes/${av3.id}/revisar`).catch(() => {})
+await w.getByRole('link', { name: 'Editar arquivos do projeto' }).waitFor()
+await foto(w, '07-rejeitado')
+passo('sem o vídeo, o projeto é rejeitado pelo programa e a revisão mostra o motivo')
+await editar()
+await w.getByRole('radio', { name: /^Link/ }).check()
+await w.getByLabel('Link do vídeo').fill('https://youtu.be/exemplo123')
+await w.getByRole('button', { name: 'Salvar alterações' }).click()
+await w.getByRole('tab', { name: 'Visão geral' }).click()
+await w.getByText(/PPT 50 · Vídeo 50/).waitFor()
+const av4 = dados().avaliacoes[0]
+if (av4.status !== 'em_avaliacao' || av4.rejeitadoAutomatico) throw new Error('não voltou para correção: ' + JSON.stringify(av4))
+passo('com o vídeo de volta, a avaliação volta para correção')
 
-/* 7. Backup */
+/* 8. Projeto só com PDF: rejeitado ao criar a avaliação */
+await w.getByRole('link', { name: 'Projetos' }).first().click()
+await w.getByRole('link', { name: 'Novo projeto' }).first().click()
+await w.getByLabel('Nome do projeto').fill('Só o trabalho')
+await w.getByLabel('Nome do estudante').fill('Bia Teste')
+await w.getByLabel('PDF (trabalho escrito)').setInputFiles(pdf)
+await w.getByRole('button', { name: 'Cadastrar projeto' }).click()
+await w.getByRole('heading', { name: 'Só o trabalho' }).waitFor()
+await w.getByRole('button', { name: 'Criar avaliação' }).first().click()
+await w.getByText('Projeto rejeitado: veio só o PDF. É preciso o PDF ou o PPT junto com o vídeo.').first().waitFor()
+if (/revisar/.test(w.url())) throw new Error('abriu a revisão de um projeto rejeitado')
+const so = dados().avaliacoes.find((a) => a.projetoId === dados().projetos[0].id)
+if (so?.status !== 'rejeitado' || so.notaFinal !== null || !so.rejeitadoAutomatico) throw new Error('não rejeitou o projeto só com PDF: ' + JSON.stringify(so))
+if (!dados().historico.some((h) => h.avaliacaoId === so.id && h.acao === 'rejeitada')) throw new Error('rejeição fora do histórico')
+passo('projeto só com PDF é rejeitado ao criar a avaliação, sem nota e com registro no histórico')
+
+/* 9. Backup */
 await w.getByRole('link', { name: 'Configurações' }).first().click()
 await w.getByText(pasta).waitFor()
 await w.getByRole('button', { name: 'Salvar cópia de segurança' }).click()
 await w.getByText(/Cópia salva em/).waitFor()
 const conteudo = unzipSync(fs.readFileSync(backup))
-if (!conteudo['notamilho-dados.json'] || !conteudo[`anexos/${proj.id}/pdf.pdf`] || !conteudo[`anexos/${proj.id}/ppt.pptx`]) throw new Error('backup incompleto: ' + Object.keys(conteudo))
-passo('cópia de segurança .zip com dados, PDF e apresentação')
+if (!conteudo['notamilho-dados.json'] || conteudo[`anexos/${proj.id}/pdf.pdf`] || !conteudo[`anexos/${proj.id}/ppt.pptx`]) throw new Error('backup incompleto: ' + Object.keys(conteudo))
+passo('cópia de segurança .zip com dados e anexos (o PDF removido não volta)')
 await app.close()
 
-/* 8. Reabre: dados continuam */
+/* 10. Reabre: dados continuam */
 ;({ app, janela: w } = await abrir())
 await w.getByRole('heading', { name: 'Olá, Lucas' }).waitFor()
 await w.getByRole('link', { name: 'Projetos' }).first().click()
 await w.getByText('Horta que conversa').first().waitFor()
-await w.getByText('PDF + PPT').first().waitFor()
+await w.getByText('PPT + Vídeo').first().waitFor()
 passo('ao reabrir, os dados continuam lá')
 
-/* 9. Troca para pasta vazia: copia os dados */
+/* 11. Troca para pasta vazia: copia os dados */
 await app.evaluate((_e, p) => { globalThis.__pasta = p }, pasta2)
 await w.getByRole('link', { name: 'Configurações' }).first().click()
 await w.getByRole('button', { name: 'Trocar de pasta' }).click()
@@ -182,19 +230,19 @@ await w.getByText(/copiados para a nova pasta/).waitFor()
 if (!fs.existsSync(path.join(pasta2, 'notamilho-dados.json')) || !fs.existsSync(path.join(pasta2, 'anexos', proj.id, 'ppt.pptx'))) throw new Error('não copiou')
 passo('trocar para pasta vazia copia dados e anexos')
 
-/* 10. Restaurar cópia */
-fs.rmSync(path.join(pasta2, 'anexos', proj.id, 'pdf.pdf'))
-fs.writeFileSync(path.join(pasta2, 'anexos', proj.id, 'ppt.pdf'), '%PDF sobra')
+/* 12. Restaurar cópia */
+fs.rmSync(path.join(pasta2, 'anexos', proj.id, 'ppt.pptx'))
+fs.writeFileSync(path.join(pasta2, 'anexos', proj.id, 'pdf.pdf'), '%PDF sobra')
 await w.getByRole('button', { name: 'Restaurar uma cópia' }).click()
 await w.getByRole('button', { name: 'Escolher arquivo e restaurar' }).click()
 await w.getByText('Cópia de segurança restaurada.').waitFor()
 if (!fs.readdirSync(pasta2).some((f) => f.startsWith('antes-de-restaurar-'))) throw new Error('sem cópia automática antes de restaurar')
 const restaurados = fs.readdirSync(path.join(pasta2, 'anexos', proj.id)).sort().join(',')
-if (restaurados !== 'pdf.pdf,ppt.pptx') throw new Error('anexos restaurados errados: ' + restaurados)
+if (restaurados !== 'ppt.pptx') throw new Error('anexos restaurados errados: ' + restaurados)
 passo('restaurar cópia guarda o estado anterior e repõe os anexos exatamente')
 await app.close()
 
-/* 11. Texto dos slides para a IA */
+/* 13. Texto dos slides para a IA */
 const { createRequire } = await import('node:module')
 const ia = createRequire(import.meta.url)('../electron/ia.cjs')
 const texto = ia.textoDaApresentacao('pptx', fs.readFileSync(pptx))

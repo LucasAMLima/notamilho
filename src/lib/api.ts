@@ -15,8 +15,8 @@ import { DESEMPATE_MAXIMO, NOTA_MAXIMA, calcularNota, fmtPontos, maximoDaRubrica
 import { celulaCsv, textoLimpo } from './seguranca'
 import { ponte } from './armazenamento'
 import {
-  DA_PARTE, NA_PARTE, NOMES_CURTOS, NOMES_PARTE, PARTES_COM_IA, calcularNotaFinal, configuracaoPadrao, partesPresentes, pontosDoCenario, problemaNaConfiguracao,
-  chaveCenario,
+  CENARIOS_VALIDOS, DA_PARTE, NA_PARTE, NOMES_CURTOS, NOMES_PARTE, PARTES_COM_IA, calcularNotaFinal, chaveCenario, configuracaoPadrao, motivoDaSituacao,
+  partesPresentes, pontosDoCenario, problemaNaConfiguracao, situacaoDosArquivos,
 } from './distribuicao'
 import {
   PARTES,
@@ -32,7 +32,7 @@ export interface DB {
   avaliacoes: Avaliacao[]
   rubricas: Rubrica[]
   historico: RegistroHistorico[]
-  /** Pesos de PDF/PPT/vídeo, cenários e rubrica de cada parte. */
+  /** Pontos de PDF + vídeo e PPT + vídeo, e rubrica de cada parte. */
   configuracao: Configuracao
 }
 const vazio = (): DB => ({ versao: 1, avaliador: '', projetos: [], avaliacoes: [], rubricas: [], historico: [], configuracao: configuracaoPadrao() })
@@ -47,11 +47,12 @@ function normalizar(bruto: unknown): DB {
     throw new ErroApi('O arquivo de dados desta pasta não é do Notamilho ou está corrompido.')
   }
   const cfg = j.configuracao && typeof j.configuracao === 'object' ? j.configuracao : configuracaoPadrao()
+  // Versões antigas tinham pesos e 7 cenários; só PDF + vídeo e PPT + vídeo valem nota agora.
   const configuracao: Configuracao = {
-    pesos: { ...configuracaoPadrao().pesos, ...(cfg.pesos ?? {}) },
-    cenarios: cfg.cenarios && typeof cfg.cenarios === 'object' ? cfg.cenarios : {},
+    cenarios: limparCenarios(cfg.cenarios),
     rubricas: cfg.rubricas && typeof cfg.rubricas === 'object' ? cfg.rubricas : {},
   }
+  if (problemaNaConfiguracao(configuracao)) configuracao.cenarios = configuracaoPadrao().cenarios
   // Dados da versão com Scratch/GitHub: os projetos ficam, sem anexos; as avaliações antigas recomeçam por parte.
   const projetos = (j.projetos as (Projeto & Record<string, unknown>)[]).map((p) => ({
     id: p.id, nomeProjeto: p.nomeProjeto, nomeEstudante: p.nomeEstudante, nre: p.nre ?? '', anoEscolar: p.anoEscolar ?? null,
@@ -62,6 +63,19 @@ function normalizar(bruto: unknown): DB {
   }))
   for (const a of avaliacoes) { delete (a as Record<string, unknown>).rubricaId; delete (a as Record<string, unknown>).notas }
   return { versao: 1, avaliador: typeof j.avaliador === 'string' ? j.avaliador.slice(0, 120) : '', projetos, avaliacoes, rubricas: j.rubricas, historico: j.historico, configuracao }
+}
+
+/** Fica só com os pontos das combinações válidas (PDF + vídeo e PPT + vídeo). */
+function limparCenarios(bruto: unknown): Configuracao['cenarios'] {
+  const fonte = bruto && typeof bruto === 'object' ? (bruto as Record<string, { pontos?: Partial<Record<Parte, unknown>> }>) : {}
+  const r: Configuracao['cenarios'] = {}
+  for (const ps of CENARIOS_VALIDOS) {
+    const k = chaveCenario(ps)
+    const pontos: Partial<Record<Parte, number>> = {}
+    for (const p of ps) pontos[p] = Number(fonte[k]?.pontos?.[p] ?? configuracaoPadrao().cenarios[k].pontos[p])
+    r[k] = { pontos }
+  }
+  return r
 }
 
 /** Lê os dados da pasta escolhida. Pasta nova: começa vazia e já cria o arquivo. */
@@ -112,17 +126,7 @@ export async function obterConfiguracao() {
   return clone(db.configuracao)
 }
 export async function salvarConfiguracao(cfg: Configuracao) {
-  const nova: Configuracao = {
-    pesos: { pdf: Number(cfg.pesos.pdf), ppt: Number(cfg.pesos.ppt), video: Number(cfg.pesos.video) },
-    cenarios: {},
-    rubricas: {},
-  }
-  for (const [k, c] of Object.entries(cfg.cenarios ?? {})) {
-    if (!/^(pdf|ppt|video)(\+(ppt|video))*$/.test(k) || k === 'pdf+ppt+video' || !c?.personalizado) continue
-    const pontos: Partial<Record<Parte, number>> = {}
-    for (const p of k.split('+') as Parte[]) pontos[p] = Number(c.pontos?.[p] ?? 0)
-    nova.cenarios[k] = { personalizado: true, pontos }
-  }
+  const nova: Configuracao = { cenarios: limparCenarios(cfg.cenarios), rubricas: {} }
   for (const p of PARTES) {
     const id = cfg.rubricas?.[p]
     if (id && db.rubricas.some((r) => r.id === id)) nova.rubricas[p] = id
@@ -222,7 +226,8 @@ export async function obterProjeto(id: string) {
     .filter((a) => a.projetoId === id)
     .sort((a, b) => b.atualizadoEm.localeCompare(a.atualizadoEm))
     .map((a) => ({ ...clone(a), avaliador: nomeUsuario(a.revisadoPor ?? a.criadoPor) }))
-  return { projeto: linhaProjeto(p), avaliacoes, pontos: pontosDoCenario(db.configuracao, partesPresentes(p)) }
+  const presentes = partesPresentes(p)
+  return { projeto: linhaProjeto(p), avaliacoes, pontos: pontosDoCenario(db.configuracao, presentes), motivo: motivoDaSituacao(presentes) }
 }
 
 export type ProjetoEntrada = Pick<Projeto, 'nomeProjeto' | 'nomeEstudante' | 'nre' | 'anoEscolar' | 'status'>
@@ -297,6 +302,42 @@ async function aplicarAnexos(p: Projeto, anexos: AnexosEntrada, onProgresso?: (t
   }
 }
 
+/** PDF e PPT juntos não são aceitos: confere como ficarão os arquivos antes de copiar qualquer coisa. */
+function conferirPdfEPpt(atual: Pick<Projeto, 'pdf' | 'ppt'> | null, anexos: AnexosEntrada) {
+  const fica = (x: 'pdf' | 'ppt') => (anexos[x] === undefined ? !!atual?.[x] : !!anexos[x])
+  if (fica('pdf') && fica('ppt')) throw new ErroApi('Envie o PDF ou o PPT, não os dois. Remova um deles antes de salvar.')
+}
+
+/**
+ * Depois de mudar os arquivos de um projeto já em avaliação:
+ * - ficou com um arquivo só (ou nenhum): a avaliação é rejeitada pelo programa;
+ * - voltou a ter PDF ou PPT + vídeo depois de rejeitada pelo programa: volta para correção;
+ * - trocou entre PDF + vídeo e PPT + vídeo: a nota já dada segue os pontos da nova combinação.
+ */
+function ajustarAvaliacaoAosArquivos(av: Avaliacao, p: Projeto, antes: string) {
+  const presentes = partesPresentes(p)
+  const situacao = situacaoDosArquivos(presentes)
+  if (situacao !== 'valido') {
+    if (av.rejeitadoAutomatico) return
+    av.rejeitadoAutomatico = true
+    av.status = 'rejeitado'
+    av.notaFinal = null
+    av.distribuicao = null
+    av.atualizadoEm = agora()
+    p.status = 'rejeitado'
+    db.historico.push({ id: novoId('h'), avaliacaoId: av.id, usuarioId: autor(), acao: 'rejeitada', modelo: null, nota: null, observacao: motivoDaSituacao(presentes) ?? '', em: agora() })
+    return
+  }
+  if (av.rejeitadoAutomatico) {
+    av.rejeitadoAutomatico = false
+    av.status = 'em_avaliacao'
+    p.status = 'em_avaliacao'
+    av.atualizadoEm = agora()
+    return
+  }
+  if (av.notaFinal !== null && antes !== chaveCenario(presentes)) recalcularNota(av, p)
+}
+
 export async function salvarProjeto(dados: ProjetoEntrada, anexos: AnexosEntrada, id?: string, onProgresso?: (txt: string) => void) {
   const u = autor()
   const entrada = validarProjeto(dados)
@@ -304,18 +345,21 @@ export async function salvarProjeto(dados: ProjetoEntrada, anexos: AnexosEntrada
   if (id) {
     const p = db.projetos.find((x) => x.id === id)
     if (!p) throw new ErroApi('Projeto não encontrado.')
+    conferirPdfEPpt(p, anexos)
     Object.assign(p, entrada)
     const antes = chaveCenario(partesPresentes(p))
     await aplicarAnexos(p, anexos, onProgresso)
     const av = db.avaliacoes.find((a) => a.projetoId === p.id)
     if (av) {
       av.status = p.status
-      // Mudaram os arquivos presentes: a nota já dada passa a seguir o novo cenário de pontos.
-      if (av.notaFinal !== null && antes !== chaveCenario(partesPresentes(p))) recalcularNota(av, p)
+      ajustarAvaliacaoAosArquivos(av, p, antes)
+      av.status = av.rejeitadoAutomatico ? 'rejeitado' : av.status
+      p.status = av.status
     }
     await persistir()
     return clone(p)
   }
+  conferirPdfEPpt(null, anexos)
   const p: Projeto = { ...entrada, id: novoId('p'), pdf: null, ppt: null, video: null, criadoPor: u, criadoEm: agora() }
   await aplicarAnexos(p, anexos, onProgresso)
   db.projetos.unshift(p)
@@ -492,14 +536,16 @@ export async function obterAvaliacao(id: string) {
   const projeto = db.projetos.find((p) => p.id === a.projetoId)
   if (!projeto) throw new ErroApi('Projeto não encontrado.')
   const presentes = partesPresentes(projeto)
-  if (!presentes.length) throw new ErroApi('Este projeto ainda não tem PDF, apresentação nem vídeo. Anexe os arquivos na edição do projeto.')
+  const motivo = motivoDaSituacao(presentes)
+  // Combinação que não vale nota: a tela mostra o motivo no lugar da correção.
+  if (motivo) return { avaliacao: linhaAvaliacao(clone(a)), projeto: clone(projeto), partes: [] as { parte: Parte; rubrica: Rubrica; notas: NotaCriterio[] }[], pontos: {} as Partial<Record<Parte, number>>, motivo }
   const copia = clone(a)
   prepararPartes(copia, projeto)
   const partes = presentes.map((parte) => {
     const pa = copia.partes[parte]!
     return { parte, rubrica: clone(db.rubricas.find((r) => r.id === pa.rubricaId)!), notas: pa.notas }
   })
-  return { avaliacao: linhaAvaliacao(copia), projeto: clone(projeto), partes, pontos: pontosDoCenario(db.configuracao, presentes) }
+  return { avaliacao: linhaAvaliacao(copia), projeto: clone(projeto), partes, pontos: pontosDoCenario(db.configuracao, presentes), motivo: null as string | null }
 }
 
 export async function criarAvaliacao(projetoId: string) {
@@ -508,17 +554,24 @@ export async function criarAvaliacao(projetoId: string) {
   if (!p) throw new ErroApi('Projeto não encontrado.')
   const existente = db.avaliacoes.find((a) => a.projetoId === projetoId)
   if (existente) throw new ErroApi('Este projeto já tem avaliação. Cada projeto tem uma só.')
-  if (!partesPresentes(p).length) throw new ErroApi('Anexe ao menos um arquivo (PDF, apresentação ou vídeo) antes de avaliar.')
+  const presentes = partesPresentes(p)
+  const situacao = situacaoDosArquivos(presentes)
+  const motivo = motivoDaSituacao(presentes)
+  // Sem arquivos ou com PDF e PPT juntos: falta arrumar o projeto antes.
+  if (situacao === 'vazio' || situacao === 'pdf_e_ppt') throw new ErroApi(motivo ?? 'Arquivos inválidos.')
+  const rejeitado = situacao === 'rejeitado'
   const a: Avaliacao = {
-    id: novoId('a'), projetoId, status: 'em_avaliacao', notaFinal: null, resumo: '', revisadoHumanamente: false,
+    id: novoId('a'), projetoId, status: rejeitado ? 'rejeitado' : 'em_avaliacao', notaFinal: null, resumo: rejeitado ? motivo ?? '' : '', revisadoHumanamente: false,
     partes: {}, distribuicao: null, criadoPor: u, revisadoPor: null, criadoEm: agora(), atualizadoEm: agora(),
+    ...(rejeitado ? { rejeitadoAutomatico: true } : {}),
   }
-  prepararPartes(a, p)
+  if (!rejeitado) prepararPartes(a, p)
   db.avaliacoes.push(a)
-  p.status = 'em_avaliacao'
+  p.status = a.status
   db.historico.push({ id: novoId('h'), avaliacaoId: a.id, usuarioId: u, acao: 'criada', modelo: null, nota: null, observacao: '', em: agora() })
+  if (rejeitado) db.historico.push({ id: novoId('h'), avaliacaoId: a.id, usuarioId: u, acao: 'rejeitada', modelo: null, nota: null, observacao: motivo ?? '', em: agora() })
   await persistir()
-  return a.id
+  return { id: a.id, rejeitado, motivo: rejeitado ? motivo : null }
 }
 
 export type Situacao = 'aguardando_revisao' | 'revisado' | 'rejeitado'
@@ -562,8 +615,10 @@ export async function salvarRevisao(id: string, e: RevisaoEntrada) {
   const p = db.projetos.find((x) => x.id === a.projetoId)
   if (!p) throw new ErroApi('Projeto não encontrado.')
   if (!SITUACOES.includes(e.situacao)) throw new ErroApi('Situação inválida.')
-  prepararPartes(a, p)
   const presentes = partesPresentes(p)
+  const motivo = motivoDaSituacao(presentes)
+  if (motivo) throw new ErroApi(motivo)
+  prepararPartes(a, p)
   const partes: Partial<Record<Parte, ParteAvaliacao>> = { ...a.partes }
   const calculo: { parte: Parte; rubrica: Rubrica; notas: NotaCriterio[] }[] = []
   for (const parte of presentes) {
@@ -608,6 +663,8 @@ export async function avaliarComIA(id: string, parte: Parte): Promise<{ notas: N
   const p = db.projetos.find((x) => x.id === a.projetoId)
   if (!p) throw new ErroApi('Projeto não encontrado.')
   if (!p[parte]) throw new ErroApi(`Este projeto não tem ${NOMES_PARTE[parte]}.`)
+  const motivo = motivoDaSituacao(partesPresentes(p))
+  if (motivo) throw new ErroApi(motivo)
   prepararPartes(a, p)
   const r = db.rubricas.find((x) => x.id === a.partes[parte]!.rubricaId)!
   if (!(await iaDisponivel())) throw new ErroApi('Cadastre sua chave da IA em Configurações para usar a correção automática, ou escolha usar o plano Claude (Claude Code).')

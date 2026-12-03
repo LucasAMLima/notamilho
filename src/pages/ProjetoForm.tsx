@@ -81,6 +81,9 @@ function ProjetoForm({ inicial }: { inicial?: api.ProjetoLinha }) {
     }
     if (anexos.video && anexos.video.tipo === 'arquivo' && !api.EXT_VIDEO.includes(ext(anexos.video.arquivo))) e.video = `Use um vídeo ${api.EXT_VIDEO.map((x) => `.${x}`).join(', ')}`
     if (modoVideo === 'link' && linkVideo.trim() && !api.linkVideoValido(linkVideo)) e.video = 'Use um link https, como https://youtu.be/… ou https://drive.google.com/…'
+    // PDF e PPT juntos não são aceitos: só um dos dois, junto com o vídeo.
+    const fica = (x: 'pdf' | 'ppt') => (anexos[x] === undefined ? !!inicial?.[x] : !!anexos[x])
+    if (fica('pdf') && fica('ppt') && !e.ppt) e.ppt = 'Envie o PDF ou o PPT, não os dois. Remova um deles.'
     return e
   }
   function enviar(ev: FormEvent) {
@@ -132,7 +135,7 @@ function ProjetoForm({ inicial }: { inicial?: api.ProjetoLinha }) {
         <Cartao className="grid gap-5 p-5">
           <div>
             <h2 className="font-sans text-[15px] font-semibold">Arquivos do projeto</h2>
-            <p className="text-[14px] text-cinza-600">Todos são opcionais. Projeto sem algum arquivo é corrigido com os pontos redistribuídos, como definido em Configurações.</p>
+            <p className="text-[14px] text-cinza-600">Envie o PDF ou o PPT (só um dos dois) e o vídeo. Projeto com um arquivo só é rejeitado ao criar a avaliação.</p>
           </div>
           <SlotArquivo rotulo="PDF (trabalho escrito)" icone={<FileText className="size-4" aria-hidden />} accept=".pdf,application/pdf"
             dica="Até 200 MB. Fica copiado na pasta de dados do programa."
