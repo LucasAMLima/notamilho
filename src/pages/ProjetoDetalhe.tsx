@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { AlertTriangle, Pencil, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import * as api from '@/lib/api'
 import { anoTexto, dataCurta, dataHora, statusProjeto } from '@/lib/rotulos'
@@ -18,13 +18,19 @@ export function ProjetoDetalhe() {
   const qc = useQueryClient()
   const nova = useMutation({
     mutationFn: () => api.criarAvaliacao(id),
-    onSuccess: (aid) => { qc.invalidateQueries(); toast.success('Avaliação criada.'); navegar({ to: '/avaliacoes/$id/revisar', params: { id: aid } }) },
+    onSuccess: (r) => {
+      qc.invalidateQueries()
+      // Um arquivo só: o programa rejeita na hora e o professor fica na página do projeto.
+      if (r.rejeitado) { toast.error(r.motivo ?? 'Projeto rejeitado.'); return }
+      toast.success('Avaliação criada.')
+      navegar({ to: '/avaliacoes/$id/revisar', params: { id: r.id } })
+    },
     onError: (e) => toast.error(e instanceof Error ? e.message : 'Erro ao criar avaliação.'),
   })
 
   if (q.isPending) return <EsqueletoLista linhas={8} />
   if (q.isError) return <Erro erro={q.error} tentarDeNovo={() => q.refetch()} />
-  const { projeto: p, avaliacoes, pontos } = q.data
+  const { projeto: p, avaliacoes, pontos, motivo } = q.data
   const av = avaliacoes[0]
   const editor = true
 
@@ -62,9 +68,9 @@ export function ProjetoDetalhe() {
             </Cartao>
             <Cartao className="p-5">
               <h2 className="mb-1 font-sans text-[15px] font-semibold">Arquivos</h2>
-              <p className="mb-3 text-[14px] text-cinza-600">{Object.keys(pontos).length
-                ? <>Distribuição dos 100 pontos neste projeto: {(Object.entries(pontos) as [Parte, number][]).map(([k, v]) => `${NOMES_CURTOS[k]} ${fmtPontos(v)}`).join(' · ')}.</>
-                : 'Nenhum arquivo anexado. Anexe na edição do projeto para poder avaliar.'}</p>
+              {motivo
+                ? <p className="mb-3 flex items-start gap-2 text-[14px] text-erro-700" data-motivo><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{motivo}</p>
+                : <p className="mb-3 text-[14px] text-cinza-600">Distribuição dos 100 pontos neste projeto: {(Object.entries(pontos) as [Parte, number][]).map(([k, v]) => `${NOMES_CURTOS[k]} ${fmtPontos(v)}`).join(' · ')}.</p>}
               <ArquivosDoProjeto projeto={p} pontos={pontos} compacto />
             </Cartao>
           </div>

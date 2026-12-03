@@ -16,7 +16,7 @@ O Notamilho é um programa que roda no computador, sem login e sem servidor. Na 
 
 O vídeo **não é copiado**: o projeto guarda só o caminho do arquivo no computador ou um link (YouTube, Drive). Por isso o vídeo também não entra na cópia de segurança.
 
-Em **Configurações**: seu nome (vai para o histórico), a rubrica de cada parte, os pesos e os cenários de pontos, abrir ou trocar a pasta, salvar e restaurar cópia de segurança (.zip) e a chave da IA.
+Em **Configurações**: seu nome (vai para o histórico), a rubrica de cada parte, os pontos de PDF + vídeo e PPT + vídeo, abrir ou trocar a pasta, salvar e restaurar cópia de segurança (.zip) e a chave da IA.
 
 ### Instalar
 Baixe `Notamilho-Setup-<versão>.exe` (gerado pelo GitHub Actions em *Programa para Windows* → artefato) e execute. Como o instalador não é assinado digitalmente, o Windows pode mostrar "O Windows protegeu o computador": clique em **Mais informações → Executar assim mesmo**.
@@ -56,7 +56,7 @@ React 19 + TypeScript + Vite, TanStack Router (rotas com code splitting) e TanSt
 | Layout (menu lateral) | `src/components/layout/Shell.tsx` |
 | Telas e rotas | `src/pages/`, `src/router.tsx` |
 | Cálculo da nota | `src/lib/nota.ts` |
-| Pesos, cenários e nota final por parte | `src/lib/distribuicao.ts`, `src/components/projeto/SecaoPontos.tsx` |
+| Combinações de arquivos e nota final por parte | `src/lib/distribuicao.ts`, `src/components/projeto/SecaoPontos.tsx` |
 | Configuração do instalador | `package.json` → `build` |
 
 ## Segurança
@@ -70,8 +70,7 @@ No programa: janela com `contextIsolation`, `sandbox` e sem `nodeIntegration`; o
 
 - **Status único** (projeto e avaliação): Pendente → Em avaliação → Aguardando revisão → Revisado, ou Rejeitado.
 - **Uma avaliação por projeto.** Projetos podem repetir o nome (mesmo tema), mas não para o mesmo estudante.
-- **Nota de 100 em três partes.** Padrão: PDF 30, PPT 30, vídeo 40 (pesos editáveis em Configurações, somando 100). PDF e PPT podem ser corrigidos pelo professor ou pela IA; o vídeo, só pelo professor.
-- **Cenários.** Projeto sem algum arquivo segue um dos 7 cenários (PDF+PPT+vídeo, PDF+PPT, PDF+vídeo, PPT+vídeo, só PDF, só PPT, só vídeo). Por padrão os pontos de quem faltou são redistribuídos na proporção dos pesos; cada cenário pode ser personalizado (soma até 100).
+- **Cinco combinações de arquivos.** PDF + vídeo (50 + 50) e PPT + vídeo (50 + 50) valem nota; os pontos são editáveis em Configurações e cada combinação soma 100. Só PDF, só PPT ou só vídeo: o projeto é rejeitado ao criar a avaliação (e volta para correção se os arquivos forem completados). PDF e PPT juntos não são aceitos no cadastro. PDF e PPT podem ser corrigidos pelo professor ou pela IA; o vídeo, só pelo professor.
 - **Pontos de uma parte** = (nota na rubrica da parte ÷ máximo da rubrica) × pontos da parte no cenário. Se os arquivos do projeto mudam, a nota já salva é recalculada no novo cenário.
 - **Rubrica** abre em leitura (`/rubricas/:id`) e é editada em `/rubricas/:id/editar`.
 

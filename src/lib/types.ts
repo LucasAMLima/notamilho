@@ -98,6 +98,8 @@ export interface Avaliacao {
   resumo: string
   revisadoHumanamente: boolean
   partes: Partial<Record<Parte, ParteAvaliacao>>
+  /** Rejeitada pelo programa por ter um arquivo só (volta para correção se os arquivos forem completados). */
+  rejeitadoAutomatico?: boolean
   /** Pontos de cada parte usados no último salvamento (o cenário daquele momento). */
   distribuicao: Partial<Record<Parte, number>> | null
   criadoPor: string
@@ -106,22 +108,19 @@ export interface Avaliacao {
   atualizadoEm: string
 }
 
-/** Um cenário de arquivos presentes (ex.: "pdf+ppt") e quanto vale cada um. */
+/** Pontos de cada parte numa combinação válida de arquivos (ex.: "pdf+video"). */
 export interface Cenario {
   pontos: Partial<Record<Parte, number>>
-  /** false = segue os pesos (redistribuição proporcional); true = valores digitados. */
-  personalizado: boolean
 }
 
 export interface Configuracao {
-  /** Pontos de cada parte quando o projeto tem os três arquivos (somam 100). */
-  pesos: Record<Parte, number>
+  /** Só "pdf+video" e "ppt+video"; as outras combinações são rejeitadas. */
   cenarios: Record<string, Cenario>
   /** Rubrica usada em cada parte. */
   rubricas: Partial<Record<Parte, string>>
 }
 
-export type AcaoHistorico = 'criada' | 'ia' | 'revisao_manual'
+export type AcaoHistorico = 'criada' | 'ia' | 'revisao_manual' | 'rejeitada'
 
 export interface RegistroHistorico {
   id: string

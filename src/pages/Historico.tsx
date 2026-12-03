@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
-import { Bot, FilePlus2, UserCheck } from 'lucide-react'
+import { Ban, Bot, FilePlus2, UserCheck } from 'lucide-react'
 import { useState } from 'react'
 import * as api from '@/lib/api'
 import { dataHora } from '@/lib/rotulos'
@@ -13,6 +13,7 @@ const acoes: Record<AcaoHistorico, { rotulo: string; icone: typeof Bot; cor: str
   criada: { rotulo: 'Avaliação criada', icone: FilePlus2, cor: 'bg-cinza-100 text-cinza-700' },
   ia: { rotulo: 'Correção pela IA', icone: Bot, cor: 'bg-info-50 text-info-700' },
   revisao_manual: { rotulo: 'Revisão manual', icone: UserCheck, cor: 'bg-sucesso-50 text-sucesso-700' },
+  rejeitada: { rotulo: 'Rejeitada pelos arquivos', icone: Ban, cor: 'bg-erro-50 text-erro-700' },
 }
 
 export function Historico() {
@@ -30,7 +31,7 @@ export function Historico() {
         migalhas={[{ rotulo: 'Avaliações', para: '/avaliacoes' }, ...(av.data ? [{ rotulo: nome, para: '/projetos/$id', params: { id: av.data.projeto.id } }] : []), { rotulo: 'Histórico' }]}
         acoes={<Link to="/avaliacoes/$id/revisar" params={{ id }} className={classeBotao('primario')}>Abrir revisão</Link>} />
       <div role="group" aria-label="Filtrar por tipo" className="mb-4 flex flex-wrap gap-2">
-        {([['', 'Tudo'], ['ia', 'IA'], ['revisao_manual', 'Revisões manuais'], ['criada', 'Criação']] as const).map(([k, r]) => (
+        {([['', 'Tudo'], ['ia', 'IA'], ['revisao_manual', 'Revisões manuais'], ['rejeitada', 'Rejeições'], ['criada', 'Criação']] as const).map(([k, r]) => (
           <button key={k} type="button" aria-pressed={tipo === k} onClick={() => setTipo(k)}
             className={cx('h-9 rounded-full border px-4 text-[14px]', tipo === k ? 'border-petroleo-700 bg-petroleo-700 text-white' : 'border-cinza-300 bg-superficie hover:border-cinza-400')}>{r}</button>
         ))}
