@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 /** N6: tema claro, escuro ou do sistema, guardado neste navegador. */
 export type Tema = 'claro' | 'escuro' | 'sistema'
-const CHAVE = 'notamilho:tema'
+const CHAVE = 'ideathon:tema'
 const ouvintes = new Set<() => void>()
 const midia = typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)') : null
 

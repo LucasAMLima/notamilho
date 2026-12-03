@@ -2,14 +2,14 @@
  * Onde os dados ficam gravados.
  *
  * No programa (Electron), tudo vai para a pasta escolhida pelo usuário, pelo
- * processo principal (`window.notamilho`, ver electron/preload.cjs).
+ * processo principal (`window.ideathon`, ver electron/preload.cjs).
  * Rodando no navegador (npm run dev), cai num modo de teste que usa o localStorage.
  */
 export type ModoIa = 'claude-code' | 'api'
 export interface SituacaoClaudeCode { instalado: boolean; logado: boolean; versao: string | null; caminho: string | null; metodo: string | null; erro?: string }
 export interface LinhaProgresso { tipo: 'info' | 'texto' | 'pensando' | 'ferramenta' | 'aviso' | 'ok'; texto: string }
 
-export interface PonteNotamilho {
+export interface PonteIdeathon {
   pastaAtual(): Promise<string | null>
   escolherPasta(): Promise<{ pasta: string; acao: 'abriu' | 'nova' | 'copiou' } | null>
   abrirPasta(): Promise<void>
@@ -39,16 +39,16 @@ export interface PonteNotamilho {
 }
 
 declare global {
-  interface Window { notamilho?: PonteNotamilho }
+  interface Window { ideathon?: PonteIdeathon }
 }
 
-export const noPrograma = typeof window !== 'undefined' && !!window.notamilho
+export const noPrograma = typeof window !== 'undefined' && !!window.ideathon
 
-const CHAVE_TESTE = 'notamilho:dados-teste'
+const CHAVE_TESTE = 'ideathon:dados-teste'
 const semPrograma = () => Promise.reject(new Error('Disponível só no programa instalado.'))
 
 /** Modo de teste no navegador: mesma interface, gravando no localStorage. */
-const ponteNavegador: PonteNotamilho = {
+const ponteNavegador: PonteIdeathon = {
   pastaAtual: async () => '(navegador: modo de teste)',
   escolherPasta: async () => ({ pasta: '(navegador: modo de teste)', acao: 'abriu' }),
   abrirPasta: semPrograma,
@@ -76,4 +76,4 @@ const ponteNavegador: PonteNotamilho = {
   versao: async () => 'navegador',
 }
 
-export const ponte: PonteNotamilho = (typeof window !== 'undefined' && window.notamilho) || ponteNavegador
+export const ponte: PonteIdeathon = (typeof window !== 'undefined' && window.ideathon) || ponteNavegador

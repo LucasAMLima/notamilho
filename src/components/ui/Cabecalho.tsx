@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 
 export function useTitulo(t: string) {
-  useEffect(() => { document.title = t ? `${t} · Notamilho` : 'Notamilho' }, [t])
+  useEffect(() => { document.title = t ? `${t} · Ideathon` : 'Ideathon' }, [t])
 }
 
 export interface Migalha { rotulo: string; para?: string; params?: Record<string, string> }

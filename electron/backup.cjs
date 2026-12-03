@@ -46,12 +46,13 @@ exports.exportar = (pasta, arqDados, destino) => new Promise((resolve, reject) =
 })
 
 /** Lê o .zip em fluxo e grava cada arquivo permitido em `destinoDir` (nomes conferidos). */
-function extrair(origem, destinoDir, arqDados) {
+function extrair(origem, destinoDir, arqDados, nomesAntigos = []) {
   return new Promise((resolve, reject) => {
     const pendentes = []
     let dados = null
     const unzip = new Unzip((arq) => {
-      const nome = arq.name
+      // Cópias feitas com o nome antigo do programa trazem o arquivo de dados com outro nome.
+      const nome = nomesAntigos.includes(arq.name) ? arqDados : arq.name
       if (nome !== arqDados && !ANEXO.test(nome)) return
       const alvo = path.join(destinoDir, ...nome.split('/'))
       fs.mkdirSync(path.dirname(alvo), { recursive: true })
@@ -75,12 +76,12 @@ function extrair(origem, destinoDir, arqDados) {
 }
 
 /** Restaura sobre a pasta atual. Antes, guarda o estado atual numa cópia automática dentro da pasta. */
-exports.restaurar = async (origem, pasta, arqDados) => {
+exports.restaurar = async (origem, pasta, arqDados, nomesAntigos = []) => {
   const tmp = path.join(pasta, `.restaurando-${process.pid}`)
   await fsp.rm(tmp, { recursive: true, force: true })
   try {
-    const dados = await extrair(origem, tmp, arqDados)
-    if (!dados) throw new Error('Este .zip não é uma cópia de segurança do Notamilho.')
+    const dados = await extrair(origem, tmp, arqDados, nomesAntigos)
+    if (!dados) throw new Error('Este .zip não é uma cópia de segurança do Ideathon.')
     let json
     try { json = JSON.parse(dados.toString('utf8')) } catch { throw new Error('A cópia de segurança está corrompida.') }
     if (!json || !Array.isArray(json.projetos) || !Array.isArray(json.rubricas)) throw new Error('A cópia de segurança está incompleta.')

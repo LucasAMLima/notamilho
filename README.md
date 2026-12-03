@@ -1,25 +1,27 @@
-# Notamilho
+# Ideathon
 
-Notamilho é um programa para Windows de avaliação de projetos do Agrinho: cadastro de projetos com PDF, apresentação (PPT) e vídeo, correção de cada parte com a sua rubrica, distribuição configurável dos 100 pontos, primeira leitura por IA (opcional, com chave própria), revisão humana, histórico e exportação no formato da planilha oficial. Tudo fica no computador de quem usa.
+Ideathon é um programa para Windows de avaliação de projetos do Agrinho: cadastro de projetos com PDF, apresentação (PPT) e vídeo, correção de cada parte com a sua rubrica, distribuição configurável dos 100 pontos, primeira leitura por IA (opcional, com chave própria), revisão humana, histórico e exportação no formato da planilha oficial. Tudo fica no computador de quem usa.
 
 ## Programa para Windows
 
-O Notamilho é um programa que roda no computador, sem login e sem servidor. Na primeira abertura ele pede a pasta onde guardar os dados (sugestão: `Documentos\Notamilho`). Tudo fica nessa pasta:
+O Ideathon é um programa que roda no computador, sem login e sem servidor. Na primeira abertura ele pede a pasta onde guardar os dados (sugestão: `Documentos\Ideathon`). Tudo fica nessa pasta:
 
 ```
 <pasta escolhida>/
-  notamilho-dados.json          projetos, avaliações, rubricas, histórico
-  notamilho-dados.json.anterior versão anterior (salva a cada gravação)
+  ideathon-dados.json           projetos, avaliações, rubricas, histórico
+  ideathon-dados.json.anterior versão anterior (salva a cada gravação)
   anexos/<id do projeto>/pdf.pdf          cópia do PDF (trabalho escrito)
   anexos/<id do projeto>/ppt.pptx         cópia da apresentação (.pptx, .pdf ou .odp)
 ```
 
 O vídeo **não é copiado**: o projeto guarda só o caminho do arquivo no computador ou um link (YouTube, Drive). Por isso o vídeo também não entra na cópia de segurança.
 
+Quem já usava a versão anterior do programa (com outro nome) não precisa fazer nada: ao instalar o Ideathon, a pasta de dados, a chave da IA e as cópias de segurança antigas continuam valendo.
+
 Em **Configurações**: seu nome (vai para o histórico), a rubrica de cada parte, os pontos de PDF + vídeo e PPT + vídeo, abrir ou trocar a pasta, salvar e restaurar cópia de segurança (.zip) e a chave da IA.
 
 ### Instalar
-Baixe `Notamilho-Setup-<versão>.exe` (gerado pelo GitHub Actions em *Programa para Windows* → artefato) e execute. Como o instalador não é assinado digitalmente, o Windows pode mostrar "O Windows protegeu o computador": clique em **Mais informações → Executar assim mesmo**.
+Baixe `Ideathon-Setup-<versão>.exe` (gerado pelo GitHub Actions em *Programa para Windows* → artefato) e execute. Como o instalador não é assinado digitalmente, o Windows pode mostrar "O Windows protegeu o computador": clique em **Mais informações → Executar assim mesmo**.
 
 ### Desenvolver
 
@@ -27,7 +29,7 @@ Baixe `Notamilho-Setup-<versão>.exe` (gerado pelo GitHub Actions em *Programa p
 npm install
 npm run dev          # interface no navegador (modo de teste, grava no localStorage)
 npm run programa     # build + abre o programa (Electron)
-npm run instalador   # build + gera release/Notamilho-Setup-<versão>.exe (no Windows)
+npm run instalador   # build + gera release/Ideathon-Setup-<versão>.exe (no Windows)
 npm run lint
 npm run build && node testes/programa.mjs   # teste de ponta a ponta do programa (no Linux: xvfb-run -a)
 ```
@@ -35,7 +37,7 @@ npm run build && node testes/programa.mjs   # teste de ponta a ponta do programa
 ### Correção com IA (opcional)
 Dois jeitos, escolhidos em Configurações:
 
-- **Plano Claude (Claude Code)**, o padrão: usa o plano Pro ou Max da pessoa, sem custo extra (gasta o limite de uso do plano). O Notamilho roda o Claude Code instalado no computador (`claude -p`, `electron/claudeCode.cjs`) numa pasta temporária com só a rubrica e a parte do projeto, só com a ferramenta de leitura (Read) liberada, sem MCP, plugins nem configurações do usuário, e recebe a nota em JSON validado pelo esquema (`--json-schema`). O andamento aparece num painel tipo console na tela de correção, com botão para cancelar. Instalação no Windows: `irm https://claude.ai/install.ps1 | iex` no PowerShell e depois `claude auth login`.
+- **Plano Claude (Claude Code)**, o padrão: usa o plano Pro ou Max da pessoa, sem custo extra (gasta o limite de uso do plano). O Ideathon roda o Claude Code instalado no computador (`claude -p`, `electron/claudeCode.cjs`) numa pasta temporária com só a rubrica e a parte do projeto, só com a ferramenta de leitura (Read) liberada, sem MCP, plugins nem configurações do usuário, e recebe a nota em JSON validado pelo esquema (`--json-schema`). O andamento aparece num painel tipo console na tela de correção, com botão para cancelar. Instalação no Windows: `irm https://claude.ai/install.ps1 | iex` no PowerShell e depois `claude auth login`.
 - **Chave de API**: usa a API da Anthropic (modelo `claude-opus-5-5`) com a chave do usuário, cifrada no computador (Electron `safeStorage`), cobrada por uso.
 
 A IA corrige só o PDF e a apresentação, uma parte de cada vez, com a rubrica daquela parte: o PDF vai como documento; a apresentação .pptx/.odp vai como texto dos slides e das anotações. O vídeo nunca vai para a IA. A IA só sugere; a nota vale depois da revisão humana.

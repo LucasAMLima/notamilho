@@ -8,8 +8,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'notamilho-teste-'))
-const perfil = path.join(tmp, 'perfil'), pasta = path.join(tmp, 'Dados Notamilho'), pasta2 = path.join(tmp, 'outra pasta')
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ideathon-teste-'))
+const perfil = path.join(tmp, 'perfil'), pasta = path.join(tmp, 'Dados Ideathon'), pasta2 = path.join(tmp, 'outra pasta')
 const backup = path.join(tmp, 'backup.zip')
 const SHOTS = process.env.SHOTS
 fs.mkdirSync(pasta); fs.mkdirSync(pasta2)
@@ -31,7 +31,7 @@ const passo = (t) => { ok++; console.log('✓', t) }
 const erros = []
 
 async function abrir() {
-  const app = await electron.launch({ args: ['.', '--no-sandbox', ...(process.env.CI || process.platform === 'linux' ? ['--disable-gpu'] : [])], env: { ...process.env, NOTAMILHO_PERFIL: perfil, NOTAMILHO_CLAUDE_JS: claudeFalso, NOTAMILHO_CLAUDE_LOG: logClaude } })
+  const app = await electron.launch({ args: ['.', '--no-sandbox', ...(process.env.CI || process.platform === 'linux' ? ['--disable-gpu'] : [])], env: { ...process.env, IDEATHON_PERFIL: perfil, IDEATHON_CLAUDE_JS: claudeFalso, IDEATHON_CLAUDE_LOG: logClaude } })
   // Diálogos nativos não dá para clicar: o teste responde por eles.
   await app.evaluate(({ dialog }, [p, b]) => {
     globalThis.__pasta = p
@@ -48,12 +48,12 @@ const foto = async (j, nome) => SHOTS && j.screenshot({ path: path.join(SHOTS, `
 
 /* 1. Primeira abertura */
 let { app, janela: w } = await abrir()
-await w.getByRole('heading', { name: 'Boas-vindas ao Notamilho' }).waitFor()
+await w.getByRole('heading', { name: 'Boas-vindas ao Ideathon' }).waitFor()
 await foto(w, '01-primeira-abertura')
 await w.getByLabel('Seu nome (opcional)').fill('Lucas Teste')
 await w.getByRole('button', { name: 'Escolher pasta de dados' }).click()
 await w.getByRole('heading', { name: 'Olá, Lucas' }).waitFor()
-if (!fs.existsSync(path.join(pasta, 'notamilho-dados.json'))) throw new Error('arquivo de dados não criado')
+if (!fs.existsSync(path.join(pasta, 'ideathon-dados.json'))) throw new Error('arquivo de dados não criado')
 passo('primeira abertura: escolhe pasta, sem login, abre vazio')
 await foto(w, '02-inicio-vazio')
 
@@ -71,7 +71,7 @@ await w.getByText('Rubrica salva').first().waitFor()
 passo('rubrica criada do zero e salva')
 
 /* 3. Configurações: rubrica de cada parte e pontos das combinações */
-const dados = () => JSON.parse(fs.readFileSync(path.join(pasta, 'notamilho-dados.json'), 'utf8'))
+const dados = () => JSON.parse(fs.readFileSync(path.join(pasta, 'ideathon-dados.json'), 'utf8'))
 await w.getByRole('link', { name: 'Configurações' }).first().click()
 for (const parte of ['do PDF', 'da Apresentação \\(PPT\\)', 'do Vídeo']) await w.getByRole('combobox', { name: new RegExp(`^Rubrica ${parte}`) }).selectOption({ index: 1 })
 for (const k of ['pdf', 'ppt', 'video']) await w.locator(`tr[data-cenario="${k}"]`).getByText('Rejeitado').waitFor()
@@ -153,7 +153,7 @@ passo(`avaliação de PDF + vídeo salva (nota final ${av.notaFinal})`)
 
 /* 6. Troca o PDF pelo PPT: a nota segue PPT + Vídeo (50/50) */
 const editar = async () => {
-  await w.goto(`app://notamilho/projetos/${proj.id}/editar`).catch(() => {})
+  await w.goto(`app://ideathon/projetos/${proj.id}/editar`).catch(() => {})
   await w.getByRole('heading', { name: 'Editar projeto' }).waitFor()
 }
 await editar()
@@ -174,7 +174,7 @@ await w.getByRole('tab', { name: 'Visão geral' }).click()
 await w.getByText('Projeto rejeitado: veio só o PPT. É preciso o PDF ou o PPT junto com o vídeo.').waitFor()
 const av3 = dados().avaliacoes[0]
 if (av3.status !== 'rejeitado' || !av3.rejeitadoAutomatico || av3.notaFinal !== null || dados().projetos[0].status !== 'rejeitado') throw new Error('não rejeitou sem o vídeo: ' + JSON.stringify(av3))
-await w.goto(`app://notamilho/avaliacoes/${av3.id}/revisar`).catch(() => {})
+await w.goto(`app://ideathon/avaliacoes/${av3.id}/revisar`).catch(() => {})
 await w.getByRole('link', { name: 'Editar arquivos do projeto' }).waitFor()
 await foto(w, '07-rejeitado')
 passo('sem o vídeo, o projeto é rejeitado pelo programa e a revisão mostra o motivo')
@@ -210,7 +210,7 @@ await w.getByText(pasta).waitFor()
 await w.getByRole('button', { name: 'Salvar cópia de segurança' }).click()
 await w.getByText(/Cópia salva em/).waitFor()
 const conteudo = unzipSync(fs.readFileSync(backup))
-if (!conteudo['notamilho-dados.json'] || conteudo[`anexos/${proj.id}/pdf.pdf`] || !conteudo[`anexos/${proj.id}/ppt.pptx`]) throw new Error('backup incompleto: ' + Object.keys(conteudo))
+if (!conteudo['ideathon-dados.json'] || conteudo[`anexos/${proj.id}/pdf.pdf`] || !conteudo[`anexos/${proj.id}/ppt.pptx`]) throw new Error('backup incompleto: ' + Object.keys(conteudo))
 passo('cópia de segurança .zip com dados e anexos (o PDF removido não volta)')
 await app.close()
 
@@ -227,7 +227,7 @@ await app.evaluate((_e, p) => { globalThis.__pasta = p }, pasta2)
 await w.getByRole('link', { name: 'Configurações' }).first().click()
 await w.getByRole('button', { name: 'Trocar de pasta' }).click()
 await w.getByText(/copiados para a nova pasta/).waitFor()
-if (!fs.existsSync(path.join(pasta2, 'notamilho-dados.json')) || !fs.existsSync(path.join(pasta2, 'anexos', proj.id, 'ppt.pptx'))) throw new Error('não copiou')
+if (!fs.existsSync(path.join(pasta2, 'ideathon-dados.json')) || !fs.existsSync(path.join(pasta2, 'anexos', proj.id, 'ppt.pptx'))) throw new Error('não copiou')
 passo('trocar para pasta vazia copia dados e anexos')
 
 /* 12. Restaurar cópia */
@@ -240,6 +240,29 @@ if (!fs.readdirSync(pasta2).some((f) => f.startsWith('antes-de-restaurar-'))) th
 const restaurados = fs.readdirSync(path.join(pasta2, 'anexos', proj.id)).sort().join(',')
 if (restaurados !== 'ppt.pptx') throw new Error('anexos restaurados errados: ' + restaurados)
 passo('restaurar cópia guarda o estado anterior e repõe os anexos exatamente')
+
+/* 12b. Dados da versão com o nome antigo: pasta e cópia de segurança continuam abrindo */
+const pasta3 = path.join(tmp, 'pasta antiga')
+fs.mkdirSync(pasta3)
+const jsonAtual = fs.readFileSync(path.join(pasta2, 'ideathon-dados.json'))
+fs.writeFileSync(path.join(pasta3, 'notamilho-dados.json'), jsonAtual)
+fs.writeFileSync(path.join(pasta3, 'notamilho-dados.json.anterior'), jsonAtual)
+await app.evaluate((_e, p) => { globalThis.__pasta = p }, pasta3)
+await w.getByRole('button', { name: 'Trocar de pasta' }).click()
+await w.getByText('Abrimos os dados que já estavam nessa pasta.').waitFor()
+const nomes3 = fs.readdirSync(pasta3).sort().join(',')
+if (nomes3 !== 'ideathon-dados.json,ideathon-dados.json.anterior') throw new Error('não renomeou o arquivo de dados antigo: ' + nomes3)
+await w.getByRole('link', { name: 'Projetos' }).first().click()
+await w.getByText('Horta que conversa').first().waitFor()
+await w.getByRole('link', { name: 'Configurações' }).first().click()
+const z = unzipSync(fs.readFileSync(backup))
+z['notamilho-dados.json'] = z['ideathon-dados.json']; delete z['ideathon-dados.json']
+fs.writeFileSync(backup, zipSync(z))
+await w.getByRole('button', { name: 'Restaurar uma cópia' }).click()
+await w.getByRole('button', { name: 'Escolher arquivo e restaurar' }).click()
+await w.getByText('Cópia de segurança restaurada.').waitFor()
+if (!fs.existsSync(path.join(pasta3, 'anexos', proj.id, 'ppt.pptx')) || fs.existsSync(path.join(pasta3, 'notamilho-dados.json'))) throw new Error('não restaurou a cópia antiga')
+passo('pasta e cópia de segurança com o nome antigo abrem e passam para o nome novo')
 await app.close()
 
 /* 13. Texto dos slides para a IA */

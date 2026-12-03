@@ -14,7 +14,7 @@ import { ArquivosDoProjeto } from '@/components/projeto/Arquivos'
 import { ConsoleIa, useProgressoIa } from '@/components/projeto/ConsoleIa'
 
 const CONCLUSAO = '__conclusao'
-const chaveRascunho = (id: string) => `notamilho:rascunho:${id}`
+const chaveRascunho = (id: string) => `ideathon:rascunho:${id}`
 type NotasPorParte = Partial<Record<Parte, NotaCriterio[]>>
 
 interface Rascunho { partes: NotasPorParte; resumo: string; situacao: api.Situacao; observacao: string; em: string }

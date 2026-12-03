@@ -1,7 +1,7 @@
 /**
  * Claude Code falso para o teste automático: responde a --version, auth status e
  * a um pedido -p com stream-json, devolvendo uma nota que segue o --json-schema.
- * Grava em NOTAMILHO_CLAUDE_LOG o pedido recebido e os arquivos da pasta.
+ * Grava em IDEATHON_CLAUDE_LOG o pedido recebido e os arquivos da pasta.
  */
 const fs = require('node:fs')
 const args = process.argv.slice(2)
@@ -13,7 +13,7 @@ process.stdin.on('data', (d) => { entrada += d })
 process.stdin.on('end', () => {
   const esquema = JSON.parse(args[args.indexOf('--json-schema') + 1])
   const arquivos = fs.readdirSync(process.cwd())
-  if (process.env.NOTAMILHO_CLAUDE_LOG) fs.writeFileSync(process.env.NOTAMILHO_CLAUDE_LOG, JSON.stringify({ args, entrada, arquivos }))
+  if (process.env.IDEATHON_CLAUDE_LOG) fs.writeFileSync(process.env.IDEATHON_CLAUDE_LOG, JSON.stringify({ args, entrada, arquivos }))
   const linha = (o) => process.stdout.write(JSON.stringify(o) + '\n')
   linha({ type: 'system', subtype: 'init', model: 'modelo-de-teste', tools: ['Read', 'StructuredOutput'] })
   for (const a of arquivos) linha({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: `${process.cwd()}/${a}` } }] } })

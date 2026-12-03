@@ -1,5 +1,5 @@
 /**
- * Camada de dados do Notamilho (programa local).
+ * Camada de dados do Ideathon (programa local).
  *
  * Os dados ficam num arquivo JSON na pasta escolhida pelo usuário, e as cópias
  * do PDF e da apresentação de cada projeto numa subpasta dela (ver
@@ -44,7 +44,7 @@ let carregado = false
 function normalizar(bruto: unknown): DB {
   const j = bruto as Partial<DB> | null
   if (!j || typeof j !== 'object' || !Array.isArray(j.projetos) || !Array.isArray(j.avaliacoes) || !Array.isArray(j.rubricas) || !Array.isArray(j.historico)) {
-    throw new ErroApi('O arquivo de dados desta pasta não é do Notamilho ou está corrompido.')
+    throw new ErroApi('O arquivo de dados desta pasta não é do Ideathon ou está corrompido.')
   }
   const cfg = j.configuracao && typeof j.configuracao === 'object' ? j.configuracao : configuracaoPadrao()
   // Versões antigas tinham pesos e 7 cenários; só PDF + vídeo e PPT + vídeo valem nota agora.

@@ -35,7 +35,7 @@ jobs:
         run: npx electron-builder --win --x64 --publish never
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: Notamilho-instalador-windows
-          path: release/Notamilho-Setup-*.exe
+          name: Ideathon-instalador-windows
+          path: release/Ideathon-Setup-*.exe
           if-no-files-found: error
           retention-days: 30

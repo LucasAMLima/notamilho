@@ -89,7 +89,7 @@ export function Configuracoes() {
             <Botao variante="secundario" disabled={!noPrograma} onClick={() => ponte.abrirPasta().catch((e) => toast.error(msg(e)))}><FolderOpen className="size-4" aria-hidden />Abrir pasta</Botao>
             <Botao variante="secundario" disabled={!noPrograma} carregando={trocarPasta.isPending} onClick={() => trocarPasta.mutate()}><FolderSync className="size-4" aria-hidden />Trocar de pasta</Botao>
           </div>
-          <p className="mt-3 text-[13px] text-cinza-600">Ao trocar: se a pasta nova já tiver dados do Notamilho, eles são abertos; se estiver vazia, os dados atuais são copiados para ela.</p>
+          <p className="mt-3 text-[13px] text-cinza-600">Ao trocar: se a pasta nova já tiver dados do Ideathon, eles são abertos; se estiver vazia, os dados atuais são copiados para ela.</p>
         </Secao>
 
         <Secao icone={<Archive className="size-5" aria-hidden />} titulo="Cópia de segurança" texto="Um arquivo .zip com todos os dados, PDFs e apresentações. Os vídeos não entram (guarde-os à parte). Use para levar tudo para outro computador ou guardar num pendrive.">
@@ -104,7 +104,7 @@ export function Configuracoes() {
           <SecaoIa />
         </Secao>
 
-        <p className="text-[13px] text-cinza-600">Notamilho {versao.data ?? ''}</p>
+        <p className="text-[13px] text-cinza-600">Ideathon {versao.data ?? ''}</p>
       </div>
 
       <Dialogo aberto={confirmarRestaurar} aoMudar={setConfirmarRestaurar} titulo="Restaurar cópia de segurança?"

@@ -1,10 +1,10 @@
-# Segurança do Notamilho
+# Segurança do Ideathon
 
 Auditoria de 01/12/2026, base OWASP Top 10 (2021/2025), ASVS nível 2, OWASP API Security Top 10 e CWE Top 25.
 
 ## 1. Resumo
 
-O Notamilho hoje é um **front-end sem servidor**: login, permissões e dados vivem no `localStorage` do navegador, com dados fictícios. Não há chave de API, segredo ou backend no projeto.
+O Ideathon hoje é um **front-end sem servidor**: login, permissões e dados vivem no `localStorage` do navegador, com dados fictícios. Não há chave de API, segredo ou backend no projeto.
 
 **Antes:** nenhum segredo exposto e nenhuma dependência vulnerável, mas validação só na tela, exportação CSV aberta a injeção de fórmula, `.sb3` sem limite de descompactação, senha mínima de 6 caracteres sem limite de tentativas, nenhum cabeçalho de segurança e fontes carregadas do Google.
 
