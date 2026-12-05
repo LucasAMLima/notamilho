@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
-import { FileText, FileUp, Link2, Presentation, Trash2, Video } from 'lucide-react'
+import { FileText, Link2, Presentation, Trash2, Video } from 'lucide-react'
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import * as api from '@/lib/api'
 import { anoTexto, statusProjeto, tamanho } from '@/lib/rotulos'
 import type { AnexoArquivo, StatusProjeto, VideoRef } from '@/lib/types'
-import { Botao, Cabecalho, Cartao, Campo, Dialogo, Entrada, Erro, EsqueletoLista, Selecao, cx, useTitulo } from '@/components/ui'
+import { Botao, Cabecalho, Cartao, Campo, Entrada, Erro, EsqueletoLista, Selecao, cx, useTitulo } from '@/components/ui'
 
 type Erros = Partial<Record<'nomeProjeto' | 'nomeEstudante' | 'anoEscolar' | 'pdf' | 'ppt' | 'video', string>>
 
@@ -36,7 +36,6 @@ function ProjetoForm({ inicial }: { inicial?: api.ProjetoLinha }) {
   const [linkVideo, setLinkVideo] = useState(inicial?.video?.tipo === 'link' ? inicial.video.endereco : '')
   const [progresso, setProgresso] = useState('')
   const [erros, setErros] = useState<Erros>({})
-  const [csvAberto, setCsvAberto] = useState(false)
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => {
     setV((x) => ({ ...x, [k]: e.target.value }))
     setErros((x) => ({ ...x, [k]: undefined }))
@@ -100,8 +99,7 @@ function ProjetoForm({ inicial }: { inicial?: api.ProjetoLinha }) {
   return (
     <>
       <Cabecalho titulo={editando ? 'Editar projeto' : 'Novo projeto'}
-        migalhas={[{ rotulo: 'Projetos', para: '/projetos' }, ...(inicial ? [{ rotulo: inicial.nomeProjeto, para: '/projetos/$id', params: { id: inicial.id } }] : []), { rotulo: editando ? 'Editar' : 'Novo' }]}
-        acoes={!editando && <Botao variante="secundario" onClick={() => setCsvAberto(true)}><FileUp className="size-4" aria-hidden />Importar lista (CSV)</Botao>} />
+        migalhas={[{ rotulo: 'Projetos', para: '/projetos' }, ...(inicial ? [{ rotulo: inicial.nomeProjeto, para: '/projetos/$id', params: { id: inicial.id } }] : []), { rotulo: editando ? 'Editar' : 'Novo' }]} />
 
       <form onSubmit={enviar} noValidate className="grid max-w-3xl gap-6">
         <Cartao className="grid gap-5 p-5 sm:grid-cols-2">
@@ -154,7 +152,6 @@ function ProjetoForm({ inicial }: { inicial?: api.ProjetoLinha }) {
           <Botao variante="secundario" onClick={() => history.back()}>Cancelar</Botao>
         </div>
       </form>
-      <ImportarCsv aberto={csvAberto} aoMudar={setCsvAberto} />
     </>
   )
 }
@@ -239,43 +236,5 @@ function SlotVideo({ atual, valor, modo, aoMudarModo, link, aoMudarLink, erro, a
       {erro ? <p role="alert" className="text-[13px] font-medium text-erro-700">{erro}</p>
         : <p className="text-[13px] text-cinza-600">O vídeo não é copiado: o programa guarda só onde ele está. Se o arquivo for movido ou apagado, escolha de novo. O vídeo é corrigido só pelo professor e não entra na cópia de segurança.</p>}
     </fieldset>
-  )
-}
-
-function ImportarCsv({ aberto, aoMudar }: { aberto: boolean; aoMudar: (v: boolean) => void }) {
-  const [linhas, setLinhas] = useState<api.LinhaCsv[] | null>(null)
-  const qc = useQueryClient()
-  const importar = useMutation({
-    mutationFn: () => api.importarCsvProjetos(linhas ?? []),
-    onSuccess: (n) => { qc.invalidateQueries(); toast.success(`${n} projetos importados. Anexe os arquivos em cada projeto.`); aoMudar(false); setLinhas(null) },
-    onError: (e) => toast.error(e instanceof Error ? e.message : 'Falha na importação.'),
-  })
-  const validas = linhas?.filter((l) => !l.erro).length ?? 0
-  return (
-    <Dialogo aberto={aberto} aoMudar={(v) => { aoMudar(v); if (!v) setLinhas(null) }} titulo="Importar lista de projetos" largura="max-w-2xl"
-      descricao="CSV com as colunas projeto, estudante e, se quiser, NRE e ano. Separador ; ou , é detectado sozinho. Os arquivos (PDF, PPT, vídeo) são anexados depois, em cada projeto."
-      rodape={<>
-        <Botao variante="secundario" onClick={() => aoMudar(false)}>Cancelar</Botao>
-        <Botao disabled={!validas} carregando={importar.isPending} onClick={() => importar.mutate()}>Importar {validas || ''} projetos</Botao>
-      </>}>
-      <label className="flex flex-col gap-1.5 text-sm font-medium">Arquivo CSV
-        <input type="file" accept=".csv,text/csv" className="text-[14px] file:mr-3 file:h-10 file:rounded-md file:border file:border-cinza-300 file:bg-superficie file:px-3 file:font-medium"
-          onChange={async (e) => { const f = e.target.files?.[0]; if (f) setLinhas(api.lerCsvProjetos(await f.text())) }} />
-      </label>
-      {linhas && (
-        <div className="mt-4">
-          <p className="mb-2 text-[14px]"><strong>{validas}</strong> de {linhas.length} linhas prontas para importar.</p>
-          <div className="max-h-72 overflow-auto rounded-md border border-cinza-200">
-            <table className="w-full text-[13px]">
-              <thead className="sticky top-0 bg-cinza-50 text-left"><tr><th className="px-3 py-2">Projeto</th><th className="px-3 py-2">Estudante</th><th className="px-3 py-2">Ano</th><th className="px-3 py-2">Situação</th></tr></thead>
-              <tbody>{linhas.map((l, i) => (
-                <tr key={i} className="border-t border-cinza-200"><td className="px-3 py-1.5">{l.nomeProjeto || '—'}</td><td className="px-3 py-1.5">{l.nomeEstudante || '—'}</td><td className="px-3 py-1.5">{l.anoEscolar || '—'}</td>
-                  <td className={cx('px-3 py-1.5', l.erro ? 'text-erro-700' : 'text-sucesso-700')}>{l.erro ?? 'OK'}</td></tr>
-              ))}</tbody>
-            </table>
-          </div>
-        </div>
-      )}
-    </Dialogo>
   )
 }

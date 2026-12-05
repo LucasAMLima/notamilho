@@ -49,7 +49,7 @@ export function Projetos() {
         {q.isPending ? <EsqueletoLista /> : q.isError ? <Erro erro={q.error} tentarDeNovo={() => q.refetch()} /> : q.data.total === 0 ? (
           filtrando
             ? <Vazio titulo="Nenhum projeto com esses filtros" texto="Tente outro termo ou limpe os filtros." acao={<Botao variante="secundario" onClick={limpar}>Limpar filtros</Botao>} />
-            : <Vazio icone={<FolderPlus className="size-6" aria-hidden />} titulo="Nenhum projeto ainda" texto="Cadastre o primeiro projeto ou importe uma lista em CSV." acao={<Link to="/projetos/novo" className={classeBotao('primario')}>Novo projeto</Link>} />
+            : <Vazio icone={<FolderPlus className="size-6" aria-hidden />} titulo="Nenhum projeto ainda" texto="Cadastre o primeiro projeto para começar." acao={<Link to="/projetos/novo" className={classeBotao('primario')}>Novo projeto</Link>} />
         ) : (
           <div aria-busy={q.isFetching}>
             <table className="hidden w-full text-[14px] md:table">

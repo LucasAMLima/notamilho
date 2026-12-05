@@ -405,42 +405,6 @@ export async function excluirProjeto(id: string) {
   await ponte.excluirAnexosDoProjeto(id).catch(() => {})
 }
 
-export interface LinhaCsv { nomeProjeto: string; nomeEstudante: string; nre: string; anoEscolar: string; erro?: string }
-/** Lê CSV com a lista de projetos (projeto, estudante, NRE e ano opcionais). Detecta separador ; ou ,. */
-export function lerCsvProjetos(texto: string): LinhaCsv[] {
-  const linhas = texto.replace(/\r/g, '').split('\n').filter((l) => l.trim())
-  if (!linhas.length) return []
-  const sep = (linhas[0].match(/;/g)?.length ?? 0) >= (linhas[0].match(/,/g)?.length ?? 0) ? ';' : ','
-  const cab = linhas[0].split(sep).map((c) => normal(c.trim().replace(/^"|"$/g, '')))
-  const idx = (...nomes: string[]) => cab.findIndex((c) => nomes.some((n) => c.includes(n)))
-  const iP = idx('projeto'), iE = idx('estudante', 'aluno'), iN = idx('nre'), iA = idx('ano', 'serie')
-  return linhas.slice(1).map((l) => {
-    const c = l.split(sep).map((x) => x.trim().replace(/^"|"$/g, ''))
-    const linha: LinhaCsv = { nomeProjeto: c[iP] ?? '', nomeEstudante: c[iE] ?? '', nre: iN >= 0 ? c[iN] ?? '' : '', anoEscolar: iA >= 0 ? (c[iA] ?? '').replace(/\D/g, '') : '' }
-    const ano = Number(linha.anoEscolar)
-    if (!linha.nomeProjeto || !linha.nomeEstudante) linha.erro = 'Falta nome do projeto ou do estudante'
-    else if (duplicado(linha.nomeProjeto, linha.nomeEstudante)) linha.erro = 'Já existe este projeto para este estudante'
-    else if (linha.anoEscolar && !(ano >= 1 && ano <= 12)) linha.erro = 'Ano escolar inválido'
-    return linha
-  })
-}
-export async function importarCsvProjetos(linhas: LinhaCsv[]) {
-  const u = autor()
-  if (linhas.length > 2000) throw new ErroApi('Importe no máximo 2.000 linhas por vez.')
-  // Revalida aqui: as linhas vêm da tela e não são confiáveis.
-  const validas = linhas
-    .map((l) => ({ nomeProjeto: textoLimpo(l.nomeProjeto, 150), nomeEstudante: textoLimpo(l.nomeEstudante, 150), nre: textoLimpo(l.nre, 80), ano: Number(l.anoEscolar) || null }))
-    .filter((l) => l.nomeProjeto && l.nomeEstudante && !duplicado(l.nomeProjeto, l.nomeEstudante) && (l.ano === null || (l.ano >= 1 && l.ano <= 12)))
-  for (const l of validas) {
-    db.projetos.unshift({
-      id: novoId('p'), nomeProjeto: l.nomeProjeto, nomeEstudante: l.nomeEstudante, nre: l.nre, anoEscolar: l.ano,
-      pdf: null, ppt: null, video: null, status: 'pendente', criadoPor: u, criadoEm: agora(),
-    })
-  }
-  await persistir()
-  return validas.length
-}
-
 /* ---------------- Avaliações ---------------- */
 
 export interface AvaliacaoLinha extends Avaliacao {

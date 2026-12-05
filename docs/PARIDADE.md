@@ -19,7 +19,7 @@ Fonte: relatório de análise (30/11/2026), https://claude.ai/artifact/Y7WbNAJM2
 | 12 | Novo projeto Scratch (upload .sb3 ≤ 100 MB) | /projetos/novo | Storage + análise | Zona de soltar arquivo, progresso de upload, validação de extensão e tamanho | feito |
 | 13 | Subcategoria calculada pelo ano escolar | /projetos/novo | 6º/7º = Sub 1; 8º/9º = Sub 2 | Mesma regra, exibida como texto derivado | feito |
 | 14 | Status inicial e rubrica no cadastro | /projetos/novo | Selects | Selects legíveis; rubrica sugerida pelo tipo | feito |
-| 15 | Importar projetos GitHub por CSV (; ou ,) | /projetos/novo | Server function | Diálogo de importação com pré-visualização das linhas antes de confirmar | feito (stub de servidor) |
+| 15 | Importar projetos GitHub por CSV (; ou ,) | /projetos/novo | Server function | — | removido a pedido (05/12/2026) |
 | 16 | Editar projeto | /projetos/:id/editar | Reusa formulário | Mesmo formulário em modo edição | feito |
 | 17 | Excluir projeto | Detalhe/lista | DELETE | Ação com diálogo de confirmação | feito |
 | 18 | Detalhe do projeto: dados, link ou arquivo | /projetos/:id | Página única longa | Cabeçalho resumido + abas (Visão geral, Análise Scratch, Avaliações) | feito |
