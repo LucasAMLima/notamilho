@@ -223,6 +223,14 @@ await w.getByRole('link', { name: 'Projetos' }).first().click()
 await w.getByText('Horta que conversa').first().waitFor()
 await w.getByText('PPT + Vídeo').first().waitFor()
 passo('ao reabrir, os dados continuam lá')
+if (await w.getByRole('combobox', { name: 'Ano escolar' }).count() || await w.getByText(/estudante ou NRE|Ano e arquivos/).count()) throw new Error('sobras do cadastro antigo na lista de projetos')
+await w.getByRole('searchbox', { name: 'Buscar projeto' }).waitFor()
+passo('lista de projetos sem filtro de ano, sem coluna de ano e com busca só por projeto')
+const errosAntes = erros.length
+const status404 = await w.evaluate(() => fetch('/assets/de-outra-versao.js').then((r) => r.status))
+await w.waitForTimeout(300); erros.splice(errosAntes) // o 404 esperado aparece no console
+if (status404 !== 404) throw new Error('arquivo inexistente não deu 404: ' + status404)
+passo('arquivo que não existe dá 404 em vez de abrir o index.html no lugar')
 
 /* 11. Troca para pasta vazia: copia os dados */
 await app.evaluate((_e, p) => { globalThis.__pasta = p }, pasta2)
