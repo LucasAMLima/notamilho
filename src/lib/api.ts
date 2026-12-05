@@ -239,7 +239,10 @@ export interface AnexosEntrada {
   video?: { tipo: 'arquivo'; arquivo: File } | { tipo: 'link'; url: string } | null
 }
 
-/** Projetos podem repetir o nome (mesmo tema), mas não para o mesmo estudante. */
+/**
+ * Projetos podem repetir o nome (mesmo tema) só se forem de estudantes diferentes.
+ * Sem estudante informado (o cadastro pede só o nome), o nome não pode repetir.
+ */
 function duplicado(nomeProjeto: string, nomeEstudante: string, excetoId?: string) {
   return db.projetos.some((p) => p.id !== excetoId && normal(p.nomeProjeto.trim()) === normal(nomeProjeto.trim()) && normal(p.nomeEstudante.trim()) === normal(nomeEstudante.trim()))
 }
@@ -260,7 +263,7 @@ function validarProjeto(e: ProjetoEntrada): ProjetoEntrada {
     anoEscolar: ano,
     status: e.status,
   }
-  if (!v.nomeProjeto || !v.nomeEstudante) throw new ErroApi('Preencha o nome do projeto e do estudante.')
+  if (!v.nomeProjeto) throw new ErroApi('Preencha o nome do projeto.')
   if (ano !== null && !(Number.isInteger(ano) && ano >= 1 && ano <= 12)) throw new ErroApi('Ano escolar inválido.')
   if (!STATUS.includes(v.status)) throw new ErroApi('Status inválido.')
   return v
@@ -341,7 +344,11 @@ function ajustarAvaliacaoAosArquivos(av: Avaliacao, p: Projeto, antes: string) {
 export async function salvarProjeto(dados: ProjetoEntrada, anexos: AnexosEntrada, id?: string, onProgresso?: (txt: string) => void) {
   const u = autor()
   const entrada = validarProjeto(dados)
-  if (duplicado(entrada.nomeProjeto, entrada.nomeEstudante, id)) throw new ErroApi(`Já existe o projeto "${entrada.nomeProjeto}" de ${entrada.nomeEstudante}. Projetos com o mesmo nome precisam ser de estudantes diferentes.`)
+  if (duplicado(entrada.nomeProjeto, entrada.nomeEstudante, id)) {
+    throw new ErroApi(entrada.nomeEstudante
+      ? `Já existe o projeto "${entrada.nomeProjeto}" de ${entrada.nomeEstudante}. Projetos com o mesmo nome precisam ser de estudantes diferentes.`
+      : `Já existe um projeto chamado "${entrada.nomeProjeto}". Use outro nome.`)
+  }
   if (id) {
     const p = db.projetos.find((x) => x.id === id)
     if (!p) throw new ErroApi('Projeto não encontrado.')
@@ -455,7 +462,7 @@ function linhaAvaliacao(a: Avaliacao): AvaliacaoLinha {
   return {
     ...clone(a),
     projetoNome: p?.nomeProjeto ?? '—',
-    estudante: p?.nomeEstudante ?? '—',
+    estudante: p?.nomeEstudante ?? '',
     anoEscolar: p?.anoEscolar ?? null,
     arquivos: p ? linhaProjeto(p).arquivos : '—',
     avaliador: nomeUsuario(a.revisadoPor ?? a.criadoPor),

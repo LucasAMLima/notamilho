@@ -80,7 +80,7 @@ export function Avaliacoes() {
                   <tr key={a.id} className="border-t border-cinza-200 hover:bg-petroleo-50/40">
                     <td className="px-4 py-3">
                       <Link to="/projetos/$id" params={{ id: a.projetoId }} className="font-semibold hover:text-petroleo-700 hover:underline">{a.projetoNome}</Link>
-                      <div className="text-[13px] text-cinza-600">{a.estudante}{a.anoEscolar ? ` · ${anoTexto(a.anoEscolar)}` : ''}</div>
+                      {(a.estudante || a.anoEscolar) && <div className="text-[13px] text-cinza-600">{[a.estudante, a.anoEscolar && anoTexto(a.anoEscolar)].filter(Boolean).join(' · ')}</div>}
                     </td>
                     <td className="px-4 py-3"><Selo tom={statusAvaliacao[a.status].tom}>{statusAvaliacao[a.status].rotulo}</Selo>{a.revisadoHumanamente && <div className="mt-1 text-[12px] text-sucesso-700">Revisada por pessoa</div>}</td>
                     <td className="hidden px-4 py-3 text-cinza-700 lg:table-cell">{a.arquivos}</td>
@@ -100,7 +100,7 @@ export function Avaliacoes() {
                   <Link to="/avaliacoes/$id/revisar" params={{ id: a.id }} className="flex items-start justify-between gap-3 px-4 py-3.5 active:bg-petroleo-50">
                     <span className="min-w-0">
                       <span className="block font-semibold">{a.projetoNome}</span>
-                      <span className="block text-[13px] text-cinza-600">{a.estudante} · {a.avaliador}</span>
+                      <span className="block text-[13px] text-cinza-600">{[a.estudante, a.avaliador].filter(Boolean).join(' · ')}</span>
                       <Selo className="mt-2" tom={statusAvaliacao[a.status].tom}>{statusAvaliacao[a.status].rotulo}</Selo>
                     </span>
                     <span className="num shrink-0 text-xl font-semibold">{a.notaFinal !== null ? fmtPontos(a.notaFinal) : <span className="text-cinza-400">—</span>}</span>

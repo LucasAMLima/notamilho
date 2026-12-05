@@ -4,11 +4,11 @@ import { FileText, FileUp, Link2, Presentation, Trash2, Video } from 'lucide-rea
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import * as api from '@/lib/api'
-import { anoTexto, statusProjeto, tamanho } from '@/lib/rotulos'
+import { statusProjeto, tamanho } from '@/lib/rotulos'
 import type { AnexoArquivo, StatusProjeto, VideoRef } from '@/lib/types'
 import { Botao, Cabecalho, Cartao, Campo, Dialogo, Entrada, Erro, EsqueletoLista, Selecao, cx, useTitulo } from '@/components/ui'
 
-type Erros = Partial<Record<'nomeProjeto' | 'nomeEstudante' | 'anoEscolar' | 'pdf' | 'ppt' | 'video', string>>
+type Erros = Partial<Record<'nomeProjeto' | 'pdf' | 'ppt' | 'video', string>>
 
 export function ProjetoNovo() { return <ProjetoForm /> }
 export function ProjetoEditar() {
@@ -27,6 +27,8 @@ function ProjetoForm({ inicial }: { inicial?: api.ProjetoLinha }) {
   useTitulo(editando ? 'Editar projeto' : 'Novo projeto')
   const navegar = useNavigate()
   const qc = useQueryClient()
+  // Estudante, NRE e ano não aparecem mais no formulário (o cadastro pede só o nome),
+  // mas os valores de projetos antigos são mantidos ao editar.
   const [v, setV] = useState({
     nomeProjeto: inicial?.nomeProjeto ?? '', nomeEstudante: inicial?.nomeEstudante ?? '', nre: inicial?.nre ?? '',
     anoEscolar: inicial?.anoEscolar ? String(inicial.anoEscolar) : '', status: (inicial?.status ?? 'pendente') as StatusProjeto,
@@ -73,7 +75,6 @@ function ProjetoForm({ inicial }: { inicial?: api.ProjetoLinha }) {
   function validar(): Erros {
     const e: Erros = {}
     if (!v.nomeProjeto.trim()) e.nomeProjeto = 'Informe o nome do projeto'
-    if (!v.nomeEstudante.trim()) e.nomeEstudante = 'Informe o nome do estudante'
     if (anexos.pdf && ext(anexos.pdf) !== 'pdf') e.pdf = 'O arquivo precisa ser .pdf'
     if (anexos.ppt) {
       if (ext(anexos.ppt) === 'ppt') e.ppt = 'Arquivos .ppt antigos não são aceitos. No PowerPoint, salve como .pptx ou PDF.'
@@ -105,31 +106,18 @@ function ProjetoForm({ inicial }: { inicial?: api.ProjetoLinha }) {
 
       <form onSubmit={enviar} noValidate className="grid max-w-3xl gap-6">
         <Cartao className="grid gap-5 p-5 sm:grid-cols-2">
-          <h2 className="font-sans text-[15px] font-semibold sm:col-span-2">Identificação</h2>
           <Campo rotulo="Nome do projeto" obrigatorio erro={erros.nomeProjeto} className="sm:col-span-2">
             {(p) => <Entrada {...p} value={v.nomeProjeto} onChange={set('nomeProjeto')} />}
           </Campo>
-          <Campo rotulo="Nome do estudante" obrigatorio erro={erros.nomeEstudante}>
-            {(p) => <Entrada {...p} value={v.nomeEstudante} onChange={set('nomeEstudante')} autoComplete="off" />}
-          </Campo>
-          <Campo rotulo="NRE" dica="Núcleo Regional de Educação (opcional)">
-            {(p) => <Entrada {...p} value={v.nre} onChange={set('nre')} />}
-          </Campo>
-          <Campo rotulo="Ano escolar" erro={erros.anoEscolar} dica="Opcional">
-            {(p) => (
-              <Selecao {...p} value={v.anoEscolar} onChange={set('anoEscolar')}>
-                <option value="">Não informado</option>
-                {Array.from({ length: 12 }, (_, i) => i + 1).map((a) => <option key={a} value={a}>{a <= 9 ? anoTexto(a) : `${anoTexto(a)} (ensino médio)`}</option>)}
-              </Selecao>
-            )}
-          </Campo>
-          <Campo rotulo="Status">
-            {(p) => (
-              <Selecao {...p} value={v.status} onChange={set('status')}>
-                {Object.entries(statusProjeto).map(([k, s]) => <option key={k} value={k}>{s.rotulo}</option>)}
-              </Selecao>
-            )}
-          </Campo>
+          {editando && (
+            <Campo rotulo="Status">
+              {(p) => (
+                <Selecao {...p} value={v.status} onChange={set('status')}>
+                  {Object.entries(statusProjeto).map(([k, s]) => <option key={k} value={k}>{s.rotulo}</option>)}
+                </Selecao>
+              )}
+            </Campo>
+          )}
         </Cartao>
 
         <Cartao className="grid gap-5 p-5">
