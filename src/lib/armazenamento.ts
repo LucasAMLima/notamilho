@@ -9,6 +9,12 @@ export type ModoIa = 'claude-code' | 'api'
 export interface SituacaoClaudeCode { instalado: boolean; logado: boolean; versao: string | null; caminho: string | null; metodo: string | null; erro?: string }
 export interface LinhaProgresso { tipo: 'info' | 'texto' | 'pensando' | 'ferramenta' | 'aviso' | 'ok'; texto: string }
 
+/** Um arquivo encontrado numa subpasta de "Adicionar pasta de projetos". */
+export interface ArquivoNaPasta { nome: string; caminho: string; tamanho: number }
+/** Uma subpasta (um projeto), com os arquivos separados pela extensão. */
+export interface SubpastaProjeto { nome: string; pdf: ArquivoNaPasta[]; ppt: ArquivoNaPasta[]; pptAntigo: ArquivoNaPasta[]; video: ArquivoNaPasta[]; outros: number }
+export interface LeituraPastaProjetos { pasta: string; nomePasta: string; projetos: SubpastaProjeto[]; arquivosSoltos: number }
+
 export interface PonteIdeathon {
   pastaAtual(): Promise<string | null>
   escolherPasta(): Promise<{ pasta: string; acao: 'abriu' | 'nova' | 'copiou' } | null>
@@ -22,6 +28,8 @@ export interface PonteIdeathon {
   excluirAnexosDoProjeto(projetoId: string): Promise<void>
   abrirAnexo(projetoId: string, parte: 'pdf' | 'ppt'): Promise<void>
   mostrarAnexo(projetoId: string, parte: 'pdf' | 'ppt'): Promise<void>
+  /** Abre o seletor de pasta e lista as subpastas (projetos) com os arquivos de cada uma; null se cancelar. */
+  lerPastaDeProjetos(): Promise<LeituraPastaProjetos | null>
   abrirVideo(caminho: string): Promise<void>
   exportarBackup(): Promise<string | null>
   restaurarBackup(): Promise<boolean>
@@ -60,6 +68,7 @@ const ponteNavegador: PonteIdeathon = {
   excluirAnexosDoProjeto: async () => {},
   abrirAnexo: semPrograma,
   mostrarAnexo: semPrograma,
+  lerPastaDeProjetos: semPrograma,
   abrirVideo: semPrograma,
   exportarBackup: semPrograma,
   restaurarBackup: semPrograma,

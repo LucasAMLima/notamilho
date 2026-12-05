@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('ideathon', {
   excluirAnexosDoProjeto: (projetoId) => chamar('anexo:excluirProjeto', projetoId),
   abrirAnexo: (projetoId, tipo) => chamar('anexo:abrir', projetoId, tipo),
   mostrarAnexo: (projetoId, tipo) => chamar('anexo:mostrar', projetoId, tipo),
+  lerPastaDeProjetos: () => chamar('projetos:lerPasta'),
   abrirVideo: (caminho) => chamar('video:abrir', caminho),
   exportarBackup: () => chamar('backup:exportar'),
   restaurarBackup: () => chamar('backup:restaurar'),

@@ -8,6 +8,7 @@ import { anoTexto, dataCurta, statusProjeto } from '@/lib/rotulos'
 import type { StatusProjeto } from '@/lib/types'
 import { Botao, Cabecalho, CabecalhoOrdenavel, Cartao, Entrada, Erro, EsqueletoLista, Paginacao, Selecao, Selo, Vazio, classeBotao, useTitulo } from '@/components/ui'
 import { fmtPontos } from '@/lib/nota'
+import { AdicionarPasta } from '@/components/projeto/AdicionarPasta'
 
 export function Projetos() {
   useTitulo('Projetos')
@@ -21,7 +22,10 @@ export function Projetos() {
   return (
     <>
       <Cabecalho titulo="Projetos" subtitulo={q.data ? `${q.data.total} ${filtrando ? 'encontrados' : 'cadastrados'}` : 'Carregando…'}
-        acoes={<Link to="/projetos/novo" className={classeBotao('primario')}><Plus className="size-4" aria-hidden />Novo projeto</Link>} />
+        acoes={<>
+          <Link to="/projetos/novo" className={classeBotao('primario')}><Plus className="size-4" aria-hidden />Novo projeto</Link>
+          <AdicionarPasta />
+        </>} />
 
       <Cartao>
         <div role="search" className="grid gap-3 border-b border-cinza-200 p-4 sm:grid-cols-[minmax(0,1fr)_200px_240px]">
