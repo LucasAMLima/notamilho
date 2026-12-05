@@ -13,7 +13,7 @@
  */
 import { DESEMPATE_MAXIMO, NOTA_MAXIMA, calcularNota, fmtPontos, maximoDaRubrica, redistribuirIgualmente } from './nota'
 import { celulaCsv, textoLimpo } from './seguranca'
-import { ponte } from './armazenamento'
+import { ponte, type ArquivoNaPasta, type LeituraPastaProjetos } from './armazenamento'
 import {
   CENARIOS_VALIDOS, DA_PARTE, NA_PARTE, NOMES_CURTOS, NOMES_PARTE, PARTES_COM_IA, calcularNotaFinal, chaveCenario, configuracaoPadrao, motivoDaSituacao,
   partesPresentes, pontosDoCenario, problemaNaConfiguracao, situacaoDosArquivos,
@@ -808,5 +808,92 @@ export async function importarRubricaComIA(entrada: { texto?: string; arquivo?: 
   // Sem pontos no documento, ou somando mais de 100: distribui igualmente (o usuário ajusta no editor).
   const max = maximoDaRubrica(r)
   if (max === 0 || max > NOTA_MAXIMA) r.criterios = redistribuirIgualmente(r.criterios)
+  return r
+}
+
+/* ---------------- Adicionar pasta de projetos ---------------- */
+
+/**
+ * O que acontece com cada subpasta ao adicionar uma pasta de projetos:
+ * - cadastrar: PDF + vídeo ou PPT + vídeo;
+ * - rejeitar: só PDF, só PPT ou só vídeo (cadastrado e rejeitado automaticamente);
+ * - ignorar: não dá para cadastrar sem alguém arrumar a pasta (o motivo diz o quê).
+ */
+export interface PlanoSubpasta {
+  nome: string
+  acao: 'cadastrar' | 'rejeitar' | 'ignorar'
+  motivo: string
+  pdf?: ArquivoNaPasta
+  ppt?: ArquivoNaPasta
+  video?: ArquivoNaPasta
+}
+
+const listaNomes = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}` : xs[0] ?? '')
+
+/** Decide, para cada subpasta, se vira projeto, projeto rejeitado ou se fica de fora. */
+export function planejarPastaDeProjetos(l: LeituraPastaProjetos): PlanoSubpasta[] {
+  const vistos = new Set(db.projetos.map((p) => normal(p.nomeProjeto.trim())))
+  return l.projetos.map((s) => {
+    const nome = textoLimpo(s.nome, 150)
+    const ignorar = (motivo: string): PlanoSubpasta => ({ nome: nome || s.nome, acao: 'ignorar', motivo })
+    if (!nome) return ignorar('Nome de pasta inválido.')
+    if (vistos.has(normal(nome))) return ignorar('Já existe um projeto com esse nome.')
+    const repetidos = ([['pdf', 'PDFs'], ['ppt', 'apresentações'], ['video', 'vídeos']] as const).filter(([k]) => s[k].length > 1).map(([, r]) => r)
+    if (repetidos.length) return ignorar(`Tem mais de um arquivo do mesmo tipo (${listaNomes(repetidos)}). Deixe só um de cada.`)
+    const [pdf] = s.pdf, [ppt] = s.ppt, [video] = s.video
+    if (s.pptAntigo.length && !ppt) return ignorar('A apresentação é um .ppt antigo, que não é aceito. No PowerPoint, salve como .pptx.')
+    if (pdf && ppt) return ignorar('Tem PDF e PPT. Só um dos dois é aceito: deixe o PDF ou o PPT, junto com o vídeo.')
+    if (!pdf && !ppt && !video) return ignorar('Não tem PDF, apresentação (.pptx ou .odp) nem vídeo.')
+    vistos.add(normal(nome))
+    const arquivos = { ...(pdf && { pdf }), ...(ppt && { ppt }), ...(video && { video }) }
+    if (video && (pdf || ppt)) return { nome, acao: 'cadastrar', motivo: pdf ? 'PDF + vídeo' : 'PPT + vídeo', ...arquivos }
+    return { nome, acao: 'rejeitar', motivo: `Só ${video ? 'o vídeo' : pdf ? 'o PDF' : 'o PPT'}: o projeto é rejeitado automaticamente.`, ...arquivos }
+  })
+}
+
+export interface ResultadoPasta { cadastrados: number; rejeitados: number; falhas: { nome: string; erro: string }[] }
+
+/**
+ * Cadastra as subpastas planejadas: um projeto por pasta, só com o nome.
+ * PDF e PPT são copiados para a pasta de dados; o vídeo fica onde está (guardamos o caminho).
+ * Projeto com um arquivo só já nasce com a avaliação rejeitada automaticamente.
+ */
+export async function cadastrarPastaDeProjetos(planos: PlanoSubpasta[], onProgresso?: (feitos: number, total: number, nome: string) => void): Promise<ResultadoPasta> {
+  const u = autor()
+  const fila = planos.filter((x) => x.acao !== 'ignorar')
+  const r: ResultadoPasta = { cadastrados: 0, rejeitados: 0, falhas: [] }
+  for (const [i, pl] of fila.entries()) {
+    onProgresso?.(i, fila.length, pl.nome)
+    // Revalida: o plano vem da tela.
+    const nome = textoLimpo(pl.nome, 150)
+    if (!nome || db.projetos.some((p) => normal(p.nomeProjeto.trim()) === normal(nome))) { r.falhas.push({ nome: pl.nome, erro: 'Já existe um projeto com esse nome.' }); continue }
+    const p: Projeto = { id: novoId('p'), nomeProjeto: nome, nomeEstudante: '', nre: '', anoEscolar: null, pdf: null, ppt: null, video: null, status: 'pendente', criadoPor: u, criadoEm: agora() }
+    try {
+      for (const parte of ['pdf', 'ppt'] as const) {
+        const a = pl[parte]
+        if (!a) continue
+        const c = await ponte.copiarAnexo(p.id, parte, a.caminho)
+        p[parte] = { nome: textoLimpo(c.nome, 200), ext: c.ext, tamanho: c.tamanho, em: agora() } satisfies AnexoArquivo
+      }
+      if (pl.video) {
+        const ext = pl.video.nome.split('.').pop()?.toLowerCase() ?? ''
+        if (!EXT_VIDEO.includes(ext)) throw new ErroApi('Formato de vídeo não aceito.')
+        p.video = { tipo: 'arquivo', endereco: pl.video.caminho, nome: textoLimpo(pl.video.nome, 200), em: agora() } satisfies VideoRef
+      }
+    } catch (e) {
+      await ponte.excluirAnexosDoProjeto(p.id).catch(() => {})
+      r.falhas.push({ nome, erro: e instanceof Error ? e.message : 'Não consegui copiar os arquivos.' })
+      continue
+    }
+    db.projetos.unshift(p)
+    if (situacaoDosArquivos(partesPresentes(p)) === 'rejeitado') {
+      await criarAvaliacao(p.id) // rejeita automaticamente e registra no histórico
+      r.rejeitados++
+    } else {
+      await persistir()
+      r.cadastrados++
+    }
+  }
+  onProgresso?.(fila.length, fila.length, '')
   return r
 }

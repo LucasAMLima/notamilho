@@ -16,6 +16,7 @@ const ia = require('./ia.cjs')
 const backup = require('./backup.cjs')
 const anexos = require('./anexos.cjs')
 const claudeCode = require('./claudeCode.cjs')
+const pastaProjetos = require('./pastaProjetos.cjs')
 
 const ESQUEMA = 'app'
 const HOST = 'ideathon'
@@ -187,6 +188,19 @@ function registrarOperacoes() {
     if (typeof json !== 'string' || json.length > 200 * 1024 * 1024) throw new Error('Dados inválidos.')
     JSON.parse(json) // nunca grava algo que não leia de volta
     await gravarAtomico(path.join(exigirPasta(), ARQ_DADOS), json)
+  })
+
+  /** "Adicionar pasta de projetos": escolhe a pasta com uma subpasta por projeto e lista o que tem em cada uma. */
+  ipc('projetos:lerPasta', async () => {
+    const r = await dialog.showOpenDialog(janela, {
+      title: 'Escolha a pasta com as pastas dos projetos', buttonLabel: 'Usar esta pasta',
+      defaultPath: config.ultimaPastaProjetos && fs.existsSync(config.ultimaPastaProjetos) ? config.ultimaPastaProjetos : app.getPath('documents'),
+      properties: ['openDirectory'],
+    })
+    if (r.canceled || !r.filePaths[0]) return null
+    config.ultimaPastaProjetos = path.dirname(r.filePaths[0])
+    gravarConfig(config)
+    return pastaProjetos.ler(r.filePaths[0])
   })
 
   ipc('anexo:copiar', (projetoId, tipo, origem) => anexos.copiar(exigirPasta(), projetoId, tipo, origem))

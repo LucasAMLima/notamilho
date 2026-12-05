@@ -74,6 +74,7 @@ No programa: janela com `contextIsolation`, `sandbox` e sem `nodeIntegration`; o
 - **Uma avaliação por projeto.** Projetos podem repetir o nome (mesmo tema), mas não para o mesmo estudante.
 - **Cinco combinações de arquivos.** PDF + vídeo (50 + 50) e PPT + vídeo (50 + 50) valem nota; os pontos são editáveis em Configurações e cada combinação soma 100. Só PDF, só PPT ou só vídeo: o projeto é rejeitado ao criar a avaliação (e volta para correção se os arquivos forem completados). PDF e PPT juntos não são aceitos no cadastro. PDF e PPT podem ser corrigidos pelo professor ou pela IA; o vídeo, só pelo professor.
 - **Pontos de uma parte** = (nota na rubrica da parte ÷ máximo da rubrica) × pontos da parte no cenário. Se os arquivos do projeto mudam, a nota já salva é recalculada no novo cenário.
+- **Adicionar pasta de projetos** (em Projetos, ao lado de Novo projeto): escolha uma pasta com uma subpasta por projeto. Cada subpasta vira um projeto com o nome dela (só o nome, sem estudante). Dentro: PDF + vídeo ou PPT (.pptx/.odp) + vídeo. Com um arquivo só (só PDF, só PPT ou só vídeo), o projeto é cadastrado e rejeitado automaticamente. Ficam de fora, com o motivo na prévia: pasta com PDF e PPT juntos, mais de um arquivo do mesmo tipo, .ppt antigo, nenhum arquivo aceito ou nome já cadastrado. Teste: `xvfb-run -a node testes/pasta-projetos.mjs`.
 - **Rubrica** abre em leitura (`/rubricas/:id`) e é editada em `/rubricas/:id/editar`.
 
 ## Recursos
