@@ -59,7 +59,7 @@ function migrarArquivoDados(pasta) {
 
 protocol.registerSchemesAsPrivileged([{ scheme: ESQUEMA, privileges: { standard: true, secure: true, supportFetchAPI: true } }])
 
-if (!app.requestSingleInstanceLock()) app.quit()
+const instanciaUnica = app.requestSingleInstanceLock()
 
 /* ---------------- Configuração (fica no perfil do Windows, não na pasta de dados) ---------------- */
 
@@ -95,8 +95,21 @@ async function gravarAtomico(destino, conteudo) {
 
 /* ---------------- Janela ---------------- */
 
+/**
+ * O app vem do próprio disco, então o cache do Chromium não ajuda em nada. Se ele ficar velho
+ * (outra versão instalada por cima) ou corrompido (programa fechado no meio de uma gravação),
+ * a janela pode abrir em branco. Por isso é limpo a cada abertura. Dados e tema não são tocados.
+ */
+async function limparCacheDoNavegador(ses) {
+  await Promise.allSettled([
+    ses.clearCache(),
+    ses.clearCodeCaches({}),
+    ses.clearStorageData({ storages: ['cachestorage', 'serviceworkers', 'shadercache'] }),
+  ])
+}
+
 let janela = null
-function criarJanela() {
+async function criarJanela() {
   janela = new BrowserWindow({
     width: 1360, height: 860, minWidth: 900, minHeight: 600,
     title: 'Ideathon', backgroundColor: '#f7f5ef', show: false,
@@ -107,6 +120,7 @@ function criarJanela() {
     },
   })
   janela.once('ready-to-show', () => janela.show())
+  vigiarTelaEmBranco(janela)
   // Links externos (ex.: vídeo no YouTube) abrem no navegador; o app nunca navega para fora.
   janela.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) shell.openExternal(url)
@@ -116,8 +130,36 @@ function criarJanela() {
     if (!url.startsWith(`${ESQUEMA}://${HOST}/`)) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url) }
   })
   janela.webContents.session.setPermissionRequestHandler((_wc, _perm, cb) => cb(false))
+  await limparCacheDoNavegador(janela.webContents.session)
   const dev = process.env.IDEATHON_DEV_URL
   janela.loadURL(dev || `${ESQUEMA}://${HOST}/`)
+}
+
+/**
+ * Rede de segurança contra a tela em branco: se a página falhar ao carregar, se o processo dela cair,
+ * ou se o app não desenhar nada alguns segundos depois de carregar, limpa o cache e recarrega (uma vez).
+ */
+function vigiarTelaEmBranco(j) {
+  const wc = j.webContents
+  let recarregou = false
+  const recuperar = async (motivo) => {
+    if (recarregou || j.isDestroyed()) return
+    recarregou = true
+    console.warn(`Ideathon: recarregando a janela (${motivo}).`)
+    await limparCacheDoNavegador(wc.session)
+    if (!j.isDestroyed()) wc.reloadIgnoringCache()
+  }
+  // -3 é navegação cancelada (troca de rota antes de terminar): não é erro.
+  wc.on('did-fail-load', (_e, codigo, descricao, _url, quadroPrincipal) => { if (quadroPrincipal && codigo !== -3) recuperar(descricao) })
+  wc.on('render-process-gone', (_e, d) => recuperar(d.reason))
+  wc.on('did-finish-load', () => {
+    if (!j.isDestroyed() && !j.isVisible()) j.show()
+    setTimeout(async () => {
+      if (j.isDestroyed()) return
+      const vazia = await wc.executeJavaScript("!document.getElementById('root')?.childElementCount", true).catch(() => false)
+      if (vazia) recuperar('a tela ficou vazia')
+    }, 8000)
+  })
 }
 
 function servirApp() {
@@ -127,10 +169,14 @@ function servirApp() {
     let rel = decodeURIComponent(url.pathname).replace(/^\/+/, '')
     let alvo = path.normalize(path.join(DIST, rel))
     if (!alvo.startsWith(DIST)) return new Response('Proibido', { status: 403 })
+    const existe = rel && fs.existsSync(alvo) && !fs.statSync(alvo).isDirectory()
+    // Arquivo que não existe (ex.: script de outra versão) é 404, nunca o index.html no lugar dele.
+    if (!existe && path.extname(rel)) return new Response('Não encontrado', { status: 404 })
     // Rotas do app (sem extensão) caem no index.html
-    if (!rel || !fs.existsSync(alvo) || fs.statSync(alvo).isDirectory()) alvo = path.join(DIST, 'index.html')
+    if (!existe) alvo = path.join(DIST, 'index.html')
     const resp = await net.fetch(pathToFileURL(alvo).toString())
     const h = new Headers(resp.headers)
+    h.set('Cache-Control', 'no-store')
     h.set('Content-Security-Policy', CSP)
     h.set('X-Content-Type-Options', 'nosniff')
     return new Response(resp.body, { status: resp.status, headers: h })
@@ -286,13 +332,17 @@ function registrarOperacoes() {
   ipc('app:versao', () => app.getVersion())
 }
 
-app.on('second-instance', () => { if (janela) { if (janela.isMinimized()) janela.restore(); janela.focus() } })
 app.on('window-all-closed', () => app.quit())
 
-app.whenReady().then(() => {
-  config = lerConfig()
-  if (!process.env.IDEATHON_DEV_URL) Menu.setApplicationMenu(null)
-  servirApp()
-  registrarOperacoes()
-  criarJanela()
-})
+// Se o programa já está aberto, só traz a janela dele para a frente (esta cópia fecha sem abrir nada).
+if (!instanciaUnica) app.quit()
+else {
+  app.on('second-instance', () => { if (janela) { if (janela.isMinimized()) janela.restore(); janela.focus() } })
+  app.whenReady().then(async () => {
+    config = lerConfig()
+    if (!process.env.IDEATHON_DEV_URL) Menu.setApplicationMenu(null)
+    servirApp()
+    registrarOperacoes()
+    await criarJanela()
+  })
+}

@@ -4,7 +4,7 @@ import { FolderPlus, Plus, Search } from 'lucide-react'
 import { useDeferredValue } from 'react'
 import * as api from '@/lib/api'
 import { useFiltroUrl } from '@/lib/filtros'
-import { anoTexto, dataCurta, statusProjeto } from '@/lib/rotulos'
+import { dataCurta, statusProjeto } from '@/lib/rotulos'
 import type { StatusProjeto } from '@/lib/types'
 import { Botao, Cabecalho, CabecalhoOrdenavel, Cartao, Entrada, Erro, EsqueletoLista, Paginacao, Selecao, Selo, Vazio, classeBotao, useTitulo } from '@/components/ui'
 import { fmtPontos } from '@/lib/nota'
@@ -14,10 +14,9 @@ export function Projetos() {
   useTitulo('Projetos')
   const { f, definir, limpar } = useFiltroUrl({ campo: 'criadoEm', direcao: 'desc' })
   const busca = useDeferredValue(f.busca)
-  const filtro: api.FiltroProjetos = { busca, status: f.status as StatusProjeto | '', ano: f.ano, pagina: f.pagina, ordem: f.ordem }
+  const filtro: api.FiltroProjetos = { busca, status: f.status as StatusProjeto | '', pagina: f.pagina, ordem: f.ordem }
   const q = useQuery({ queryKey: ['projetos', filtro], queryFn: () => api.listarProjetos(filtro), placeholderData: keepPreviousData })
-  const anos = useQuery({ queryKey: ['anos'], queryFn: api.anosEscolares })
-  const filtrando = Boolean(f.busca || f.status || f.ano)
+  const filtrando = Boolean(f.busca || f.status)
 
   return (
     <>
@@ -28,24 +27,17 @@ export function Projetos() {
         </>} />
 
       <Cartao>
-        <div role="search" className="grid gap-3 border-b border-cinza-200 p-4 sm:grid-cols-[minmax(0,1fr)_200px_240px]">
+        <div role="search" className="grid gap-3 border-b border-cinza-200 p-4 sm:grid-cols-[minmax(0,1fr)_240px]">
           <div className="relative">
-            <label htmlFor="busca-projetos" className="sr-only">Buscar por projeto, estudante ou NRE</label>
+            <label htmlFor="busca-projetos" className="sr-only">Buscar projeto</label>
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-cinza-500" aria-hidden />
-            <Entrada id="busca-projetos" type="search" placeholder="Buscar projeto, estudante ou NRE" className="pl-9" value={f.busca} onChange={(e) => definir({ busca: e.target.value, pagina: 1 })} />
+            <Entrada id="busca-projetos" type="search" placeholder="Buscar projeto" className="pl-9" value={f.busca} onChange={(e) => definir({ busca: e.target.value, pagina: 1 })} />
           </div>
           <div>
             <label htmlFor="f-status" className="sr-only">Status</label>
             <Selecao id="f-status" value={f.status} onChange={(e) => definir({ status: e.target.value, pagina: 1 })}>
               <option value="">Todos os status</option>
               {Object.entries(statusProjeto).map(([k, v]) => <option key={k} value={k}>{v.rotulo}</option>)}
-            </Selecao>
-          </div>
-          <div>
-            <label htmlFor="f-ano" className="sr-only">Ano escolar</label>
-            <Selecao id="f-ano" value={f.ano} onChange={(e) => definir({ ano: e.target.value, pagina: 1 })}>
-              <option value="">Todos os anos</option>
-              {anos.data?.map((a) => <option key={a} value={a}>{anoTexto(a)}</option>)}
             </Selecao>
           </div>
         </div>
@@ -61,7 +53,7 @@ export function Projetos() {
               <thead className="bg-cinza-50 text-cinza-600">
                 <tr>
                   <CabecalhoOrdenavel campo="nomeProjeto" rotulo="Projeto" ordem={f.ordem} aoOrdenar={(o) => definir({ ordem: o })} />
-                  <CabecalhoOrdenavel campo="anoEscolar" rotulo="Ano e arquivos" ordem={f.ordem} aoOrdenar={(o) => definir({ ordem: o })} />
+                  <CabecalhoOrdenavel campo="arquivos" rotulo="Arquivos" ordem={f.ordem} aoOrdenar={(o) => definir({ ordem: o })} />
                   <CabecalhoOrdenavel campo="status" rotulo="Status" ordem={f.ordem} aoOrdenar={(o) => definir({ ordem: o })} />
                   <th scope="col" className="px-4 py-2.5 text-left font-medium hidden xl:table-cell">Responsáveis</th>
                   <CabecalhoOrdenavel campo="ultimaNota" rotulo="Nota" alinhar="right" ordem={f.ordem} aoOrdenar={(o) => definir({ ordem: o })} />
@@ -75,7 +67,7 @@ export function Projetos() {
                       <Link to="/projetos/$id" params={{ id: p.id }} className="font-semibold text-tinta hover:text-petroleo-700 hover:underline">{p.nomeProjeto}</Link>
                       {(p.nomeEstudante || p.nre) && <div className="text-[13px] text-cinza-600">{[p.nomeEstudante, p.nre && `NRE ${p.nre}`].filter(Boolean).join(' · ')}</div>}
                     </td>
-                    <td className="px-4 py-3"><span className="whitespace-nowrap">{p.anoEscolar ? anoTexto(p.anoEscolar) : '—'}</span><div className="text-[13px] text-cinza-600">{p.arquivos}</div></td>
+                    <td className="px-4 py-3 whitespace-nowrap">{p.arquivos}</td>
                     <td className="px-4 py-3"><Selo tom={statusProjeto[p.status].tom}>{statusProjeto[p.status].rotulo}</Selo></td>
                     <td className="px-4 py-3 text-[13px] text-cinza-700 hidden xl:table-cell">Cadastrou: {p.submetidoPor}<br />Avaliou: {p.avaliadoPor}</td>
                     <td className="num px-4 py-3 text-right text-[16px] font-semibold">{p.ultimaNota !== null ? fmtPontos(p.ultimaNota) : <span className="text-cinza-400">—</span>}</td>
@@ -90,7 +82,7 @@ export function Projetos() {
                   <Link to="/projetos/$id" params={{ id: p.id }} className="flex items-start justify-between gap-3 px-4 py-3.5 active:bg-petroleo-50">
                     <span className="min-w-0">
                       <span className="block font-semibold">{p.nomeProjeto}</span>
-                      <span className="block text-[13px] text-cinza-600">{[p.nomeEstudante, p.anoEscolar && anoTexto(p.anoEscolar), p.arquivos].filter(Boolean).join(' · ')}</span>
+                      <span className="block text-[13px] text-cinza-600">{[p.nomeEstudante, p.arquivos].filter(Boolean).join(' · ')}</span>
                       <Selo className="mt-2" tom={statusProjeto[p.status].tom}>{statusProjeto[p.status].rotulo}</Selo>
                     </span>
                     <span className="num shrink-0 text-xl font-semibold">{p.ultimaNota !== null ? fmtPontos(p.ultimaNota) : <span className="text-cinza-400">—</span>}</span>
