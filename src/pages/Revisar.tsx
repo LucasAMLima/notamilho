@@ -180,7 +180,7 @@ function Editor({ dados }: { dados: Awaited<ReturnType<typeof api.obterAvaliacao
       <Cabecalho titulo={projeto.nomeProjeto}
         migalhas={[{ rotulo: 'Avaliações', para: '/avaliacoes' }, { rotulo: projeto.nomeProjeto, para: '/projetos/$id', params: { id: projeto.id } }, { rotulo: 'Revisar' }]}
         subtitulo={<span className="flex flex-wrap items-center gap-2">
-          <span>{projeto.nomeEstudante}</span><span aria-hidden>·</span>
+          {projeto.nomeEstudante && <><span>{projeto.nomeEstudante}</span><span aria-hidden>·</span></>}
           <Selo tom={statusProjeto[av.status].tom}>{statusProjeto[av.status].rotulo}</Selo>
           <Selo ponto={false}>{av.arquivos}</Selo>
         </span>}

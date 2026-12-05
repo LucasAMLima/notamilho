@@ -38,7 +38,7 @@ export function ProjetoDetalhe() {
     <>
       <Cabecalho titulo={p.nomeProjeto} migalhas={[{ rotulo: 'Projetos', para: '/projetos' }, { rotulo: p.nomeProjeto }]}
         subtitulo={<span className="flex flex-wrap items-center gap-2">
-          <span>{p.nomeEstudante}</span><span aria-hidden>·</span>
+          {p.nomeEstudante && <><span>{p.nomeEstudante}</span><span aria-hidden>·</span></>}
           <Selo tom={statusProjeto[p.status].tom}>{statusProjeto[p.status].rotulo}</Selo>
           <Selo tom="neutro" ponto={false}>{p.arquivos}</Selo>
         </span>}
@@ -59,8 +59,8 @@ export function ProjetoDetalhe() {
             <Cartao className="p-5">
               <h2 className="mb-3 font-sans text-[15px] font-semibold">Dados do projeto</h2>
               <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-2.5 text-[15px]">
-                <dt className="text-cinza-600">Estudante</dt><dd>{p.nomeEstudante}</dd>
-                <dt className="text-cinza-600">NRE</dt><dd>{p.nre || '—'}</dd>
+                {p.nomeEstudante && <><dt className="text-cinza-600">Estudante</dt><dd>{p.nomeEstudante}</dd></>}
+                {p.nre && <><dt className="text-cinza-600">NRE</dt><dd>{p.nre}</dd></>}
                 {p.anoEscolar && <><dt className="text-cinza-600">Ano escolar</dt><dd>{anoTexto(p.anoEscolar)}</dd></>}
                 <dt className="text-cinza-600">Cadastrado por</dt><dd>{p.submetidoPor}, {dataCurta(p.criadoEm)}</dd>
                 <dt className="text-cinza-600">Última nota</dt><dd className="num font-semibold">{p.ultimaNota !== null ? fmtPontos(p.ultimaNota) : '—'}</dd>
