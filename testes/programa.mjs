@@ -91,7 +91,7 @@ passo('configurações: 5 combinações (3 rejeitadas), soma 100 obrigatória, P
 await w.getByTestId('situacao-claude-code').getByText('Instalado (versão 9.9.9)').waitFor()
 await w.getByTestId('situacao-claude-code').getByText('Conectado à sua conta Claude').waitFor()
 await w.getByRole('radio', { name: /Chave de API/ }).click()
-await w.getByText('sem chave').waitFor()
+await w.getByText('sem chave').first().waitFor() // a primeira é a da Anthropic; a outra é a do Gemini
 await w.getByRole('radio', { name: /Plano Claude/ }).click()
 await w.getByTestId('situacao-claude-code').waitFor()
 passo('IA: plano Claude (Claude Code) é o padrão, detectado e conectado; dá para trocar para chave de API')
