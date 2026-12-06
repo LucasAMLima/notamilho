@@ -136,8 +136,9 @@ try {
   console.log(`\n${ok} passos ok`)
 } finally {
   // A revisão aberta pode segurar o fechamento da janela: encerra o processo se demorar.
-  await Promise.race([app.close(), new Promise((r) => setTimeout(r, 5000))])
-  app.process().kill()
-  fs.rmSync(tmp, { recursive: true, force: true })
+  const processo = app.process()
+  await Promise.race([app.close().catch(() => {}), new Promise((r) => setTimeout(r, 5000))])
+  if (processo.exitCode === null) processo.kill()
+  try { fs.rmSync(tmp, { recursive: true, force: true }) } catch { /* Windows pode segurar arquivos por um instante */ }
 }
 process.exit(0)
