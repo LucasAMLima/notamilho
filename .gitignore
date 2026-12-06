@@ -18,3 +18,8 @@ service-account*.json
 
 # Programa (Electron)
 release
+
+# Dados e configuração do programa (a config guarda as chaves de IA cifradas): nunca versionar
+/config.json
+ideathon-dados.json*
+ideathon-backup-*.zip

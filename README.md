@@ -43,7 +43,7 @@ Dois jeitos, escolhidos em Configurações:
 O Claude corrige o PDF e a apresentação, uma parte de cada vez, com a rubrica daquela parte: o PDF vai como documento; a apresentação .pptx/.odp vai como texto dos slides e das anotações. A IA só sugere; a nota vale depois da revisão humana.
 
 ### Vídeo com IA (Gemini, protótipo)
-O vídeo é corrigido pelo **Gemini** (Google), que assiste ao vídeo inteiro, imagem e fala juntas (`electron/gemini.cjs`). Em Configurações → **Vídeo: Gemini (Google)**: cole a chave de API do Gemini (crie em aistudio.google.com → Get API key; fica cifrada com `safeStorage`) e, se quiser, troque o modelo (padrão `gemini-3.8-flash`).
+O vídeo é corrigido pelo **Gemini** (Google), que assiste ao vídeo inteiro, imagem e fala juntas (`electron/gemini.cjs`). Em Configurações → **Vídeo: Gemini (Google)**: cole a chave de API do Gemini (crie em aistudio.google.com → Get API key). Ela fica cifrada com `safeStorage` no perfil do Windows (nunca na pasta de dados nem no repositório) e nunca volta para a janela: a tela mostra só que existe uma chave e quando foi cadastrada, e dá para trocar ou remover, nunca ver ou copiar e, se quiser, troque o modelo (padrão `gemini-3.8-flash`).
 
 - **Vídeo no computador** (.mp4, .mov, .webm, .avi, .wmv, até 2 GB): é enviado à Files API do Gemini com nome genérico, analisado e apagado de lá ao terminar. `.mkv` não é aceito pelo Gemini.
 - **Link do YouTube** (público ou não listado): o Gemini assiste pelo link. Links do Google Drive e de outros sites não funcionam: baixe o vídeo e escolha o arquivo.

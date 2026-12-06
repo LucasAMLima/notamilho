@@ -79,6 +79,12 @@ try {
   await painel.getByLabel('Chave de API do Gemini').fill(CHAVE_FALSA)
   await painel.getByRole('button', { name: 'Salvar chave' }).click()
   await painel.getByText('chave cadastrada').waitFor()
+  await painel.getByTestId('situacao-chave-gemini').getByText(/em \d{2}\/\d{2}\/\d{4}/).waitFor()
+  // A chave salva nunca volta para a janela: nem no campo, nem na tela, nem pela ponte
+  if (await painel.getByLabel('Trocar a chave do Gemini').inputValue()) throw new Error('o campo da chave não foi limpo')
+  const situacaoChave = await w.evaluate(() => window.ideathon.iaChaveGemini())
+  if (!situacaoChave.cadastrada || !situacaoChave.em || Object.keys(situacaoChave).join() !== 'cadastrada,em') throw new Error('situação da chave inesperada: ' + JSON.stringify(situacaoChave))
+  if ((await w.content()).includes(CHAVE_FALSA)) throw new Error('a chave apareceu na janela')
   const config = JSON.parse(fs.readFileSync(path.join(perfil, 'config.json'), 'utf8'))
   if (!config.chaveGemini || (process.platform !== 'linux' && JSON.stringify(config).includes(CHAVE_FALSA))) throw new Error('chave do Gemini não ficou cifrada')
   await painel.getByRole('button', { name: 'Testar chave do Gemini' }).click()

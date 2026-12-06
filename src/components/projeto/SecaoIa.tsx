@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { noPrograma, ponte, type ModoIa } from '@/lib/armazenamento'
 import { Botao, Campo, Entrada, cx } from '@/components/ui'
 
+const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Algo deu errado.')
 
 function Comando({ children }: { children: string }) {
@@ -125,13 +126,14 @@ function PainelChave() {
 /** Vídeo: Gemini (Google), que assiste ao vídeo inteiro. Chave própria, separada da Anthropic. */
 function PainelGemini() {
   const qc = useQueryClient()
-  const temChave = useQuery({ queryKey: ['ia-chave-gemini'], queryFn: () => ponte.iaTemChaveGemini() })
+  const situacao = useQuery({ queryKey: ['ia-chave-gemini'], queryFn: () => ponte.iaChaveGemini() })
+  const cadastrada = !!situacao.data?.cadastrada
   const modelo = useQuery({ queryKey: ['ia-modelo-gemini'], queryFn: () => ponte.iaModeloGemini() })
   const [chave, setChave] = useState('')
   const [novoModelo, setNovoModelo] = useState<string | null>(null)
   const salvarChave = useMutation({
     mutationFn: (c: string) => ponte.iaSalvarChaveGemini(c),
-    onSuccess: (tem) => { setChave(''); qc.invalidateQueries({ queryKey: ['ia-chave-gemini'] }); toast.success(tem ? 'Chave do Gemini salva neste computador.' : 'Chave do Gemini removida.') },
+    onSuccess: (s) => { setChave(''); qc.setQueryData(['ia-chave-gemini'], s); toast.success(s.cadastrada ? 'Chave do Gemini salva neste computador.' : 'Chave do Gemini removida.') },
     onError: (e) => toast.error(msg(e)),
   })
   const salvarModelo = useMutation({
@@ -153,10 +155,12 @@ function PainelGemini() {
         Aceita vídeo no computador (.mp4, .mov, .webm, .avi, .wmv, até 2 GB) ou link do YouTube público ou não listado. Links do Google Drive não funcionam: baixe o vídeo.
         A chave tem uma faixa gratuita com limite diário; acima dela, cobra por uso (poucos centavos de dólar por vídeo de alguns minutos; veja os preços em ai.google.dev/pricing).
       </p>
-      <p className="text-[14px]">Situação: {temChave.data ? <strong className="text-sucesso-700">chave cadastrada</strong> : <strong>sem chave</strong>}</p>
+      <p className="text-[14px]" data-testid="situacao-chave-gemini">
+        Situação: {cadastrada ? <><strong className="text-sucesso-700">chave cadastrada</strong>{situacao.data?.em && <> em {dataHora(situacao.data.em)}</>}</> : <strong>sem chave</strong>}
+      </p>
       <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); salvarChave.mutate(chave) }}>
-        <Campo rotulo={temChave.data ? 'Trocar a chave do Gemini' : 'Chave de API do Gemini'} dica="Crie em aistudio.google.com → Get API key. Fica cifrada neste computador." className="min-w-64 flex-1">
-          {(p) => <Entrada {...p} type="password" autoComplete="off" spellCheck={false} value={chave} onChange={(e) => setChave(e.target.value)} placeholder="AIza…" />}
+        <Campo rotulo={cadastrada ? 'Trocar a chave do Gemini' : 'Chave de API do Gemini'} dica="Crie em aistudio.google.com → Get API key. Depois de salva, fica cifrada neste computador e não pode ser vista nem copiada: só trocada ou removida." className="min-w-64 flex-1">
+          {(p) => <Entrada {...p} type="password" autoComplete="off" spellCheck={false} value={chave} onChange={(e) => setChave(e.target.value)} onCopy={(e) => e.preventDefault()} onCut={(e) => e.preventDefault()} onDragStart={(e) => e.preventDefault()} placeholder="AIza…" />}
         </Campo>
         <Botao type="submit" disabled={!chave.trim() || !noPrograma} carregando={salvarChave.isPending}><KeyRound className="size-4" aria-hidden />Salvar chave</Botao>
       </form>
@@ -166,7 +170,7 @@ function PainelGemini() {
         </Campo>
         <Botao type="submit" variante="secundario" disabled={!noPrograma || novoModelo === null} carregando={salvarModelo.isPending}>Salvar modelo</Botao>
       </form>
-      {temChave.data && (
+      {cadastrada && (
         <div className="flex flex-wrap gap-2">
           <Botao variante="secundario" carregando={testar.isPending} onClick={() => testar.mutate()}>Testar chave do Gemini</Botao>
           <Botao variante="fantasma" onClick={() => salvarChave.mutate('')}><Trash2 className="size-4" aria-hidden />Remover chave</Botao>

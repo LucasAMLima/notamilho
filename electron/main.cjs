@@ -331,15 +331,18 @@ function registrarOperacoes() {
   ipc('ia:importarRubrica', async (pedido) => ia.importarRubrica(via(), pedido))
 
   /* Vídeo: Gemini (Google), com chave própria, guardada cifrada como a da Anthropic. */
-  ipc('ia:temChaveGemini', () => !!config.chaveGemini)
+  // A chave nunca volta para a janela: o app só sabe se existe e quando foi cadastrada.
+  const situacaoChaveGemini = () => ({ cadastrada: !!config.chaveGemini, em: config.chaveGemini ? (config.chaveGeminiEm ?? null) : null })
+  ipc('ia:chaveGemini', () => situacaoChaveGemini())
   ipc('ia:salvarChaveGemini', (chave) => {
     const c = String(chave ?? '').trim()
-    if (!c) { delete config.chaveGemini; gravarConfig(config); return false }
+    if (!c) { delete config.chaveGemini; delete config.chaveGeminiEm; gravarConfig(config); return situacaoChaveGemini() }
     if (!/^[A-Za-z0-9_.-]{30,200}$/.test(c)) throw new Error('A chave não parece uma chave do Gemini (crie em aistudio.google.com → Get API key; costuma começar com AIza).')
     if (!safeStorage.isEncryptionAvailable()) throw new Error('Este computador não permite guardar a chave com segurança.')
     config.chaveGemini = safeStorage.encryptString(c).toString('base64')
+    config.chaveGeminiEm = new Date().toISOString()
     gravarConfig(config)
-    return true
+    return situacaoChaveGemini()
   })
   const chaveGemini = () => {
     if (!config.chaveGemini) throw new Error('Cadastre a chave do Gemini em Configurações para a IA avaliar o vídeo.')

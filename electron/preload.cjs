@@ -40,7 +40,8 @@ contextBridge.exposeInMainWorld('ideathon', {
   iaTestar: () => chamar('ia:testar'),
   iaAvaliar: (pedido) => chamar('ia:avaliar', pedido),
   iaImportarRubrica: (pedido) => chamar('ia:importarRubrica', pedido),
-  iaTemChaveGemini: () => chamar('ia:temChaveGemini'),
+  /** Só se existe chave do Gemini e quando foi cadastrada; a chave em si nunca sai do processo principal. */
+  iaChaveGemini: () => chamar('ia:chaveGemini'),
   iaSalvarChaveGemini: (chave) => chamar('ia:salvarChaveGemini', chave),
   iaModeloGemini: () => chamar('ia:modeloGemini'),
   iaDefinirModeloGemini: (modelo) => chamar('ia:definirModeloGemini', modelo),
