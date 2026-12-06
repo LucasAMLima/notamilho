@@ -694,11 +694,42 @@ export async function historicoDaAvaliacao(id: string) {
 }
 
 /** Próxima avaliação a corrigir (N2): em avaliação primeiro, depois aguardando revisão. */
+/** A pessoa já salvou esta avaliação na tela de correção, com todos os critérios preenchidos. */
+function jaRevisadaPorPessoa(a: Avaliacao, p: Projeto) {
+  if (a.revisadoHumanamente) return true
+  if (!db.historico.some((h) => h.avaliacaoId === a.id && h.acao === 'revisao_manual')) return false
+  try {
+    const copia = clone(a)
+    prepararPartes(copia, p)
+    const calculo = partesPresentes(p).map((parte) => {
+      const pa = copia.partes[parte]!
+      return { parte, rubrica: db.rubricas.find((r) => r.id === pa.rubricaId)!, notas: pa.notas }
+    })
+    return calcularNotaFinal(calculo, pontosDoCenario(db.configuracao, partesPresentes(p))).pendentes === 0
+  } catch { return false }
+}
+
+/**
+ * Próximo projeto a corrigir depois de "Salvar e próxima", na ordem de cadastro, a partir do atual.
+ * Conta como pendente: avaliação em avaliação ou aguardando revisão que ninguém terminou de revisar,
+ * e projeto ainda sem avaliação com arquivos válidos (a avaliação é criada aqui, como em "Corrigir").
+ * Pula o que a pessoa já revisou, mesmo que tenha salvo como "Aguardando revisão".
+ */
 export async function proximaPendente(excetoId: string) {
-  const ordem: StatusProjeto[] = ['em_avaliacao', 'aguardando_revisao']
-  for (const s of ordem) {
-    const a = db.avaliacoes.filter((x) => x.id !== excetoId && x.status === s).sort((x, y) => x.criadoEm.localeCompare(y.criadoEm))[0]
-    if (a) return a.id
+  const atual = db.avaliacoes.find((x) => x.id === excetoId)
+  const projetos = [...db.projetos].sort((x, y) => x.criadoEm.localeCompare(y.criadoEm) || x.id.localeCompare(y.id))
+  const i = projetos.findIndex((p) => p.id === atual?.projetoId)
+  const ordem = i < 0 ? projetos : [...projetos.slice(i + 1), ...projetos.slice(0, i)]
+  for (const p of ordem) {
+    const a = db.avaliacoes.find((x) => x.projetoId === p.id)
+    if (a) {
+      if (a.id === excetoId || (a.status !== 'em_avaliacao' && a.status !== 'aguardando_revisao')) continue
+      if (jaRevisadaPorPessoa(a, p)) continue
+      return a.id
+    }
+    if (situacaoDosArquivos(partesPresentes(p)) !== 'valido') continue
+    const nova = await criarAvaliacao(p.id).catch(() => null)
+    if (nova && !nova.rejeitado) return nova.id
   }
   return null
 }
