@@ -12,6 +12,7 @@ const fsp = require('node:fs/promises')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { CSP } = require('./csp.cjs')
+const crypto = require('node:crypto')
 const ia = require('./ia.cjs')
 const gemini = require('./gemini.cjs')
 const backup = require('./backup.cjs')
@@ -330,23 +331,48 @@ function registrarOperacoes() {
   }))
   ipc('ia:importarRubrica', async (pedido) => ia.importarRubrica(via(), pedido))
 
-  /* Vídeo: Gemini (Google), com chave própria, guardada cifrada como a da Anthropic. */
-  // A chave nunca volta para a janela: o app só sabe se existe e quando foi cadastrada.
-  const situacaoChaveGemini = () => ({ cadastrada: !!config.chaveGemini, em: config.chaveGemini ? (config.chaveGeminiEm ?? null) : null })
-  ipc('ia:chaveGemini', () => situacaoChaveGemini())
-  ipc('ia:salvarChaveGemini', (chave) => {
+  /*
+   * Vídeo: Gemini (Google). Várias chaves, cada uma cifrada com safeStorage, com apelido e data.
+   * As chaves nunca voltam para a janela: o app só recebe apelido, data e um id para remover/testar.
+   */
+  const MAX_CHAVES_GEMINI = 10
+  const chavesGemini = () => {
+    // Formato antigo (uma chave só): vira a primeira da lista
+    if (config.chaveGemini) {
+      config.chavesGemini = [{ id: crypto.randomUUID(), apelido: 'Chave 1', cifrada: config.chaveGemini, em: config.chaveGeminiEm ?? new Date().toISOString() }, ...(config.chavesGemini ?? [])]
+      delete config.chaveGemini; delete config.chaveGeminiEm
+      gravarConfig(config)
+    }
+    return Array.isArray(config.chavesGemini) ? config.chavesGemini : []
+  }
+  const listaPublicaGemini = () => chavesGemini().map(({ id, apelido, em }) => ({ id, apelido, em }))
+  const decifrar = (k) => safeStorage.decryptString(Buffer.from(k.cifrada, 'base64'))
+  ipc('ia:chavesGemini', () => listaPublicaGemini())
+  ipc('ia:adicionarChaveGemini', (apelido, chave) => {
+    const a = String(apelido ?? '').trim().replace(/\s+/g, ' ')
     const c = String(chave ?? '').trim()
-    if (!c) { delete config.chaveGemini; delete config.chaveGeminiEm; gravarConfig(config); return situacaoChaveGemini() }
+    const lista = chavesGemini()
+    if (lista.length >= MAX_CHAVES_GEMINI) throw new Error(`Dá para guardar até ${MAX_CHAVES_GEMINI} chaves. Remova uma antes de adicionar outra.`)
+    if (!a || a.length > 40) throw new Error('Dê um apelido à chave (até 40 letras), por exemplo "Conta da escola".')
+    if (lista.some((k) => k.apelido.toLowerCase() === a.toLowerCase())) throw new Error(`Já existe uma chave chamada "${a}". Use outro apelido.`)
     if (!/^[A-Za-z0-9_.-]{30,200}$/.test(c)) throw new Error('A chave não parece uma chave do Gemini (crie em aistudio.google.com → Get API key; costuma começar com AIza).')
     if (!safeStorage.isEncryptionAvailable()) throw new Error('Este computador não permite guardar a chave com segurança.')
-    config.chaveGemini = safeStorage.encryptString(c).toString('base64')
-    config.chaveGeminiEm = new Date().toISOString()
+    const repetida = lista.find((k) => { try { return decifrar(k) === c } catch { return false } })
+    if (repetida) throw new Error(`Essa chave já está cadastrada, com o apelido "${repetida.apelido}".`)
+    config.chavesGemini = [...lista, { id: crypto.randomUUID(), apelido: a, cifrada: safeStorage.encryptString(c).toString('base64'), em: new Date().toISOString() }]
     gravarConfig(config)
-    return situacaoChaveGemini()
+    return listaPublicaGemini()
   })
-  const chaveGemini = () => {
-    if (!config.chaveGemini) throw new Error('Cadastre a chave do Gemini em Configurações para a IA avaliar o vídeo.')
-    return safeStorage.decryptString(Buffer.from(config.chaveGemini, 'base64'))
+  ipc('ia:removerChaveGemini', (id) => {
+    config.chavesGemini = chavesGemini().filter((k) => k.id !== id)
+    gravarConfig(config)
+    return listaPublicaGemini()
+  })
+  /** Chaves decifradas, na ordem de cadastro (só aqui no processo principal). */
+  const chavesDecifradas = () => {
+    const lista = chavesGemini()
+    if (!lista.length) throw new Error('Cadastre uma chave do Gemini em Configurações para a IA avaliar o vídeo.')
+    return lista.map((k) => ({ apelido: k.apelido, chave: decifrar(k) }))
   }
   const modeloGemini = () => config.modeloGemini || gemini.MODELO_PADRAO
   ipc('ia:modeloGemini', () => modeloGemini())
@@ -359,9 +385,14 @@ function registrarOperacoes() {
   })
   // Só nos testes automáticos: servidor falso do Gemini no próprio computador
   const urlGeminiTeste = /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.IDEATHON_GEMINI_URL ?? '') ? { baseUrl: process.env.IDEATHON_GEMINI_URL } : undefined
-  ipc('ia:testarGemini', async () => gemini.testar(chaveGemini(), modeloGemini(), urlGeminiTeste ? { httpOptions: urlGeminiTeste } : undefined))
+  ipc('ia:testarGemini', async (id) => {
+    const k = chavesGemini().find((x) => x.id === id)
+    if (!k) throw new Error('Chave não encontrada.')
+    return gemini.testar(decifrar(k), modeloGemini(), urlGeminiTeste ? { httpOptions: urlGeminiTeste } : undefined)
+  })
   ipc('ia:avaliarVideo', async (pedido) => gemini.avaliarVideo({
-    chave: chaveGemini(), modelo: modeloGemini(), httpOptions: urlGeminiTeste,
+    chaves: chavesDecifradas(), modelo: modeloGemini(), httpOptions: urlGeminiTeste,
+    ...(urlGeminiTeste ? { esperas: [50, 50, 50, 50] } : {}),
     aoProgresso: (linha) => { if (janela && !janela.isDestroyed()) janela.webContents.send('ia:progresso', linha) },
   }, pedido))
 

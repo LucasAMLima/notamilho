@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
-import { iniciarGeminiFalso, CHAVE_FALSA } from './gemini-falso.mjs'
+import { iniciarGeminiFalso, chaveFalsa, CHAVE_FALSA, CHAVE_FALSA_2 } from './gemini-falso.mjs'
 
 const require = createRequire(import.meta.url)
 const gemini = require('../electron/gemini.cjs')
@@ -86,9 +86,65 @@ try {
   await assert.rejects(gemini.avaliarVideo(base, { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'link', endereco: 'https://drive.google.com/file/d/x/view' } }), /só assiste links do YouTube/)
   await assert.rejects(gemini.avaliarVideo(base, { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'arquivo', endereco: path.join(tmp, 'x.mkv') } }), /\.mkv/)
   await assert.rejects(gemini.avaliarVideo(base, { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'arquivo', endereco: path.join(tmp, 'sumiu.mp4') } }), /não foi encontrado/)
-  await assert.rejects(gemini.avaliarVideo({ ...base, chave: 'AIzaErrada0000000000000000000000000000' }, { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'link', endereco: 'https://youtu.be/dQw4w9WgXcQ' } }), /chave do Gemini foi recusada/)
+  await assert.rejects(gemini.avaliarVideo({ ...base, chave: chaveFalsa('Errada') }, { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'link', endereco: 'https://youtu.be/dQw4w9WgXcQ' } }), /chave do Gemini foi recusada/)
   await assert.rejects(gemini.avaliarVideo({ ...base, modelo: 'modelo-inexistente' }, { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'link', endereco: 'https://youtu.be/dQw4w9WgXcQ' } }), /modelo "modelo-inexistente" não foi encontrado/)
   passo('erros: Drive, .mkv, arquivo sumido, chave recusada e modelo inexistente')
+
+  // Sobrecarga (503): novas tentativas no mesmo modelo, depois o modelo de reserva
+  const falso2 = await iniciarGeminiFalso({ resposta: respostaIa, falhar: (m, n) => (m === 'gemini-teste' ? 503 : n === 1 ? 503 : null) })
+  try {
+    const l2 = []
+    const b2 = { ...base, httpOptions: { baseUrl: falso2.url }, aoProgresso: (l) => l2.push(l), esperas: [10, 10, 10, 10] }
+    const r3 = await gemini.avaliarVideo(b2, { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'link', endereco: 'https://youtu.be/dQw4w9WgXcQ' } })
+    assert.equal(r3.modelo, gemini.MODELO_RESERVA)
+    const gens = falso2.pedidos.filter((p) => p.modelo)
+    assert.deepEqual(gens.map((p) => p.modelo), [...Array(5).fill('gemini-teste'), gemini.MODELO_RESERVA, gemini.MODELO_RESERVA])
+    assert.equal(gens[0].pedido.generationConfig.mediaResolution, 'MEDIA_RESOLUTION_LOW')
+    assert.ok(l2.some((l) => /Nova tentativa 2 de 7/.test(l.texto)), 'mostra as tentativas no console')
+    assert.ok(l2.some((l) => /modelo de reserva/.test(l.texto)), 'avisa do modelo de reserva')
+    passo('503: 5 tentativas no principal, depois o modelo de reserva responde; resolução baixa')
+
+    // Tudo sobrecarregado: mensagem clara depois de esgotar as tentativas
+    const falso3 = await iniciarGeminiFalso({ resposta: respostaIa, falhar: () => 503 })
+    try {
+      await assert.rejects(gemini.avaliarVideo({ ...b2, httpOptions: { baseUrl: falso3.url } }, { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'link', endereco: 'https://youtu.be/dQw4w9WgXcQ' } }), /sobrecarregados agora \(erro 503\)/)
+      assert.equal(falso3.pedidos.filter((p) => p.modelo).length, 7)
+    } finally { await falso3.fechar() }
+    // 400 não é passageiro: não repete
+    const falso4 = await iniciarGeminiFalso({ resposta: respostaIa, falhar: () => 400 })
+    try {
+      await assert.rejects(gemini.avaliarVideo({ ...b2, httpOptions: { baseUrl: falso4.url } }, { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'link', endereco: 'https://youtu.be/dQw4w9WgXcQ' } }), /recusou|abrir o vídeo/)
+      assert.equal(falso4.pedidos.filter((p) => p.modelo).length, 1)
+    } finally { await falso4.fechar() }
+    // Cancelar durante a espera
+    const falso5 = await iniciarGeminiFalso({ resposta: respostaIa, falhar: () => 503 })
+    try {
+      const p5 = gemini.avaliarVideo({ ...b2, httpOptions: { baseUrl: falso5.url }, esperas: [60_000] }, { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'link', endereco: 'https://youtu.be/dQw4w9WgXcQ' } })
+      setTimeout(() => gemini.cancelar(), 300)
+      await assert.rejects(p5, /cancelada/)
+    } finally { await falso5.fechar() }
+    passo('503 sem fim: mensagem clara após 7 tentativas; 400 não repete; Cancelar interrompe a espera')
+  } finally { await falso2.fechar() }
+
+  // Várias chaves: a 1ª sem cota (429) e a 2ª recusada passam a vez; a 3ª responde. Arquivo é enviado de novo por chave e apagado.
+  const falso6 = await iniciarGeminiFalso({ resposta: respostaIa, falhar: (_m, _n, chave) => (chave === CHAVE_FALSA ? 429 : null) })
+  try {
+    const l6 = []
+    const tmp6 = fs.mkdtempSync(path.join(os.tmpdir(), 'ideathon-gemini-'))
+    const v6 = path.join(tmp6, 'v.mp4'); fs.writeFileSync(v6, Buffer.alloc(1000, 1))
+    const r6 = await gemini.avaliarVideo({ chaves: [{ apelido: 'Escola', chave: CHAVE_FALSA }, { apelido: 'Velha', chave: chaveFalsa('ChaveRevogada') }, { apelido: 'Casa', chave: CHAVE_FALSA_2 }], modelo: 'gemini-teste', httpOptions: { baseUrl: falso6.url }, aoProgresso: (l) => l6.push(l), esperas: [10, 10, 10, 10] },
+      { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'arquivo', endereco: v6 } })
+    assert.deepEqual(r6.dados, respostaIa)
+    const gens6 = falso6.pedidos.filter((p) => p.modelo)
+    assert.equal(gens6.at(-1).chave, CHAVE_FALSA_2)
+    assert.equal(gens6.filter((p) => p.chave === CHAVE_FALSA).length, 5, 'com várias chaves, cada uma tenta menos (3 no principal + 2 na reserva)')
+    assert.ok(l6.some((l) => /Chave "Escola": limite de uso atingido. Passando para a chave "Velha"/.test(l.texto)))
+    assert.ok(l6.some((l) => /Chave "Velha": chave recusada. Passando para a chave "Casa"/.test(l.texto)))
+    assert.ok(!l6.some((l) => l.texto.includes('AIza')), 'a chave nunca aparece no console')
+    await new Promise((r) => setTimeout(r, 200))
+    assert.equal(falso6.arquivos.size, 0, 'apaga o vídeo de todas as chaves')
+    passo('várias chaves: sem cota ou recusada passa para a próxima, que responde; vídeo apagado de todas')
+  } finally { await falso6.fechar() }
 
   const t = await gemini.testar(CHAVE_FALSA, 'gemini-teste', { httpOptions })
   assert.equal(t.ok, true)

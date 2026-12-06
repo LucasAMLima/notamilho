@@ -5,7 +5,9 @@
  */
 import http from 'node:http'
 
-export async function iniciarGeminiFalso({ resposta, processamentos = 1 } = {}) {
+/** falhar(modelo, n, chave): status de erro para a n-ésima avaliação (com esquema) daquele modelo, ou null para responder. */
+export async function iniciarGeminiFalso({ resposta, processamentos = 1, falhar = () => null } = {}) {
+  const contagem = new Map()
   const pedidos = []
   const arquivos = new Map()
   let n = 0
@@ -17,7 +19,7 @@ export async function iniciarGeminiFalso({ resposta, processamentos = 1 } = {}) 
     const json = (st, obj) => { res.writeHead(st, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)) }
     const reg = { metodo: req.method, caminho: url.pathname, chave: req.headers['x-goog-api-key'] ?? url.searchParams.get('key'), tamanho: corpo.length }
     pedidos.push(reg)
-    if (reg.chave !== 'AIzaChaveFalsaDeTeste000000000000000000') return json(400, { error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT' } })
+    if (!CHAVES_VALIDAS.includes(reg.chave)) return json(400, { error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT' } })
 
     // 1) início do envio resumível
     if (req.method === 'POST' && /\/upload\/v1(beta)?\/files$/.test(url.pathname)) {
@@ -51,6 +53,12 @@ export async function iniciarGeminiFalso({ resposta, processamentos = 1 } = {}) 
       reg.modelo = mGen[1]
       reg.pedido = pedido
       if (mGen[1] === 'modelo-inexistente') return json(404, { error: { code: 404, message: 'models/modelo-inexistente is not found', status: 'NOT_FOUND' } })
+      if (pedido.generationConfig?.responseJsonSchema) {
+        const n = (contagem.get(mGen[1]) ?? 0) + 1
+        contagem.set(mGen[1], n)
+        const st = falhar(mGen[1], n, reg.chave)
+        if (st) { reg.falhou = st; return json(st, { error: { code: st, message: 'The model is overloaded. Please try again later.', status: 'UNAVAILABLE' } }) }
+      }
       const texto = typeof resposta === 'function' ? resposta(pedido) : JSON.stringify(resposta ?? { ok: true })
       return json(200, { candidates: [{ content: { role: 'model', parts: [{ text: texto }] }, finishReason: 'STOP' }], usageMetadata: { totalTokenCount: 12345 }, modelVersion: mGen[1] })
     }
@@ -60,4 +68,11 @@ export async function iniciarGeminiFalso({ resposta, processamentos = 1 } = {}) 
   return { url: `http://127.0.0.1:${srv.address().port}`, pedidos, arquivos, fechar: () => new Promise((ok) => srv.close(ok)) }
 }
 
-export const CHAVE_FALSA = 'AIzaChaveFalsaDeTeste000000000000000000'
+/**
+ * Chaves FALSAS, montadas na hora para não parecerem chaves de verdade no código (o gitleaks
+ * do CI procura chaves reais e não deve ter falso alarme). Só servem para o servidor falso acima.
+ */
+export const chaveFalsa = (nome) => ['AI', 'za', nome.padEnd(35, '0')].join('')
+export const CHAVE_FALSA = chaveFalsa('ChaveFalsaDeTeste')
+export const CHAVE_FALSA_2 = chaveFalsa('ChaveFalsaDeTeste2')
+const CHAVES_VALIDAS = [CHAVE_FALSA, CHAVE_FALSA_2]

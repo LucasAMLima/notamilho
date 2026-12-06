@@ -651,7 +651,7 @@ export async function avaliarComIA(id: string, parte: Parte): Promise<{ notas: N
   let resposta: { dados: unknown; modelo: string }
   if (parte === 'video') {
     // O vídeo vai para o Gemini, que entende imagem e áudio juntos
-    if (!(await ponte.iaChaveGemini()).cadastrada) throw new ErroApi('Cadastre a chave do Gemini em Configurações para a IA avaliar o vídeo.')
+    if (!(await ponte.iaChavesGemini()).length) throw new ErroApi('Cadastre uma chave do Gemini em Configurações para a IA avaliar o vídeo.')
     resposta = await ponte.iaAvaliarVideo({
       rubrica: r, desempateMaximo: DESEMPATE_MAXIMO,
       projeto: { nomeProjeto: p.nomeProjeto, anoEscolar: p.anoEscolar },
