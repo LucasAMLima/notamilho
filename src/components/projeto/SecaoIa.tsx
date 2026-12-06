@@ -123,17 +123,24 @@ function PainelChave() {
   )
 }
 
-/** Vídeo: Gemini (Google), que assiste ao vídeo inteiro. Chave própria, separada da Anthropic. */
+/** Vídeo: Gemini (Google), que assiste ao vídeo inteiro. Várias chaves próprias, separadas da Anthropic. */
 function PainelGemini() {
   const qc = useQueryClient()
-  const situacao = useQuery({ queryKey: ['ia-chave-gemini'], queryFn: () => ponte.iaChaveGemini() })
-  const cadastrada = !!situacao.data?.cadastrada
+  const chaves = useQuery({ queryKey: ['ia-chaves-gemini'], queryFn: () => ponte.iaChavesGemini() })
+  const lista = chaves.data ?? []
   const modelo = useQuery({ queryKey: ['ia-modelo-gemini'], queryFn: () => ponte.iaModeloGemini() })
+  const [apelido, setApelido] = useState('')
   const [chave, setChave] = useState('')
   const [novoModelo, setNovoModelo] = useState<string | null>(null)
-  const salvarChave = useMutation({
-    mutationFn: (c: string) => ponte.iaSalvarChaveGemini(c),
-    onSuccess: (s) => { setChave(''); qc.setQueryData(['ia-chave-gemini'], s); toast.success(s.cadastrada ? 'Chave do Gemini salva neste computador.' : 'Chave do Gemini removida.') },
+  const atualizar = (l: Awaited<ReturnType<typeof ponte.iaChavesGemini>>) => qc.setQueryData(['ia-chaves-gemini'], l)
+  const adicionar = useMutation({
+    mutationFn: () => ponte.iaAdicionarChaveGemini(apelido, chave),
+    onSuccess: (l) => { setChave(''); setApelido(''); atualizar(l); toast.success('Chave do Gemini salva neste computador.') },
+    onError: (e) => toast.error(msg(e)),
+  })
+  const remover = useMutation({
+    mutationFn: (id: string) => ponte.iaRemoverChaveGemini(id),
+    onSuccess: (l) => { atualizar(l); toast.success('Chave do Gemini removida.') },
     onError: (e) => toast.error(msg(e)),
   })
   const salvarModelo = useMutation({
@@ -142,7 +149,7 @@ function PainelGemini() {
     onError: (e) => toast.error(msg(e)),
   })
   const testar = useMutation({
-    mutationFn: () => ponte.iaTestarGemini(),
+    mutationFn: (id: string) => ponte.iaTestarGemini(id),
     onSuccess: (r) => toast.success(`O Gemini respondeu (${r.modelo}). Está tudo certo com a chave.`),
     onError: (e) => toast.error(msg(e)),
   })
@@ -155,27 +162,44 @@ function PainelGemini() {
         Aceita vídeo no computador (.mp4, .mov, .webm, .avi, .wmv, até 2 GB) ou link do YouTube público ou não listado. Links do Google Drive não funcionam: baixe o vídeo.
         A chave tem uma faixa gratuita com limite diário; acima dela, cobra por uso (poucos centavos de dólar por vídeo de alguns minutos; veja os preços em ai.google.dev/pricing).
       </p>
-      <p className="text-[14px]" data-testid="situacao-chave-gemini">
-        Situação: {cadastrada ? <><strong className="text-sucesso-700">chave cadastrada</strong>{situacao.data?.em && <> em {dataHora(situacao.data.em)}</>}</> : <strong>sem chave</strong>}
-      </p>
-      <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); salvarChave.mutate(chave) }}>
-        <Campo rotulo={cadastrada ? 'Trocar a chave do Gemini' : 'Chave de API do Gemini'} dica="Crie em aistudio.google.com → Get API key. Depois de salva, fica cifrada neste computador e não pode ser vista nem copiada: só trocada ou removida." className="min-w-64 flex-1">
+
+      <div data-testid="chaves-gemini">
+        <p className="mb-1.5 text-sm font-medium text-cinza-800">Chaves cadastradas{lista.length ? ` (${lista.length})` : ''}</p>
+        {!lista.length ? <p className="text-[14px]"><strong>Nenhuma chave</strong> cadastrada.</p> : (
+          <ol className="grid gap-2">
+            {lista.map((k, i) => (
+              <li key={k.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-cinza-200 px-3 py-2 text-[14px]">
+                <span><span className="num mr-2 text-cinza-600">{i + 1}.</span><strong>{k.apelido}</strong> <span className="text-cinza-600">· cadastrada em {dataHora(k.em)}</span></span>
+                <span className="flex gap-1">
+                  <Botao tamanho="sm" variante="secundario" carregando={testar.isPending && testar.variables === k.id} onClick={() => testar.mutate(k.id)} aria-label={`Testar a chave ${k.apelido}`}>Testar</Botao>
+                  <Botao tamanho="sm" variante="fantasma" carregando={remover.isPending && remover.variables === k.id} onClick={() => remover.mutate(k.id)} aria-label={`Remover a chave ${k.apelido}`}><Trash2 className="size-4" aria-hidden />Remover</Botao>
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {lista.length > 1 && <p className="mt-1.5 text-[13px] text-cinza-600">Na correção, o programa usa a 1ª chave; se ela estiver sobrecarregada, sem cota ou for recusada, passa para a próxima, na ordem da lista.</p>}
+      </div>
+
+      <form className="grid gap-3 sm:grid-cols-[minmax(0,0.6fr)_minmax(0,1fr)_auto] sm:items-end" onSubmit={(e) => { e.preventDefault(); adicionar.mutate() }}>
+        <Campo rotulo="Apelido" dica="Para você saber qual é qual.">
+          {(p) => <Entrada {...p} maxLength={40} value={apelido} onChange={(e) => setApelido(e.target.value)} placeholder="Conta da escola" />}
+        </Campo>
+        <Campo rotulo={lista.length ? 'Outra chave de API do Gemini' : 'Chave de API do Gemini'} dica="Crie em aistudio.google.com → Get API key. Depois de salva, fica cifrada neste computador e não pode ser vista nem copiada: só removida.">
           {(p) => <Entrada {...p} type="password" autoComplete="off" spellCheck={false} value={chave} onChange={(e) => setChave(e.target.value)} onCopy={(e) => e.preventDefault()} onCut={(e) => e.preventDefault()} onDragStart={(e) => e.preventDefault()} placeholder="AIza…" />}
         </Campo>
-        <Botao type="submit" disabled={!chave.trim() || !noPrograma} carregando={salvarChave.isPending}><KeyRound className="size-4" aria-hidden />Salvar chave</Botao>
+        <Botao type="submit" disabled={!chave.trim() || !apelido.trim() || !noPrograma} carregando={adicionar.isPending}><KeyRound className="size-4" aria-hidden />Adicionar chave</Botao>
       </form>
+      <p className="rounded-md bg-aviso-50 px-3 py-2 text-[13px] text-aviso-700">
+        O limite gratuito do Gemini é por <strong>projeto do Google</strong>, não por chave. Várias chaves do mesmo projeto dividem o mesmo limite: para somar limites, crie cada chave num projeto diferente no AI Studio. A sobrecarga dos servidores do Google (erro 503) afeta todas as chaves igual; nesse caso o programa espera e tenta de novo sozinho.
+      </p>
+
       <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); salvarModelo.mutate(valorModelo) }}>
         <Campo rotulo="Modelo do Gemini" dica="Deixe em branco para usar o padrão. Troque só se o Google lançar um modelo novo." className="min-w-64 flex-1">
           {(p) => <Entrada {...p} spellCheck={false} value={valorModelo} onChange={(e) => setNovoModelo(e.target.value)} placeholder="gemini-3.8-flash" />}
         </Campo>
         <Botao type="submit" variante="secundario" disabled={!noPrograma || novoModelo === null} carregando={salvarModelo.isPending}>Salvar modelo</Botao>
       </form>
-      {cadastrada && (
-        <div className="flex flex-wrap gap-2">
-          <Botao variante="secundario" carregando={testar.isPending} onClick={() => testar.mutate()}>Testar chave do Gemini</Botao>
-          <Botao variante="fantasma" onClick={() => salvarChave.mutate('')}><Trash2 className="size-4" aria-hidden />Remover chave</Botao>
-        </div>
-      )}
     </div>
   )
 }
