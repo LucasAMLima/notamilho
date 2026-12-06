@@ -934,6 +934,13 @@ export function textoDoDesempate(d: Desempate) {
   return `${ordinal(d.posicao)} de ${d.empatados} projetos empatados com ${fmtPontos(d.notaEmpate)} (${ajuste}). ${d.criterio}`
 }
 
+/** Parágrafo "Critério desempate: …" que vai no fim do Resumo da avaliação. */
+const ROTULO_DESEMPATE = 'Critério desempate:'
+const paragrafoDesempate = (d: Desempate) => `${ROTULO_DESEMPATE} ${textoDoDesempate(d).replace(/\s+/g, ' ').trim()}`
+/** Tira do resumo o parágrafo de critério de desempate (se houver). */
+export const resumoSemDesempate = (resumo: string) => resumo.replace(/(^|\n\n)Critério desempate:[^\n]*(?=\n\n|$)/g, '').trim()
+const resumoComDesempate = (resumo: string, d: Desempate) => [resumoSemDesempate(resumo), paragrafoDesempate(d)].filter(Boolean).join('\n\n')
+
 /**
  * O desempate só vale enquanto a nota da rubrica e a situação "Revisado" não mudam.
  * Recebe a nota recém-calculada e devolve a nota final a gravar (com o ajuste, se ainda valer).
@@ -941,8 +948,12 @@ export function textoDoDesempate(d: Desempate) {
 function manterDesempate(a: Avaliacao, total: number | null): number | null {
   const d = a.desempate
   if (!d) return total
-  if (total !== null && a.status === 'revisado' && Math.abs(d.notaBase - total) < 0.001) return r2(total + d.ajuste)
+  if (total !== null && a.status === 'revisado' && Math.abs(d.notaBase - total) < 0.001) {
+    a.resumo = textoLimpo(resumoComDesempate(a.resumo, d), 10000)
+    return r2(total + d.ajuste)
+  }
   delete a.desempate
+  a.resumo = resumoSemDesempate(a.resumo)
   const motivo = a.status !== 'revisado' ? 'a avaliação deixou de estar como Revisado' : `a nota mudou de ${fmtPontos(d.notaBase)} para ${fmtPontos(total ?? 0)}`
   db.historico.push({ id: novoId('h'), avaliacaoId: a.id, usuarioId: autor(), acao: 'desempate', modelo: null, nota: total, observacao: `Desempate desfeito: ${motivo}. Confira o ranking de novo.`, em: agora() })
   return total
@@ -1036,7 +1047,8 @@ function relatorioDaAvaliacao(a: Avaliacao) {
     }
     blocos.push(linhas.join('\n'))
   }
-  if (a.resumo.trim()) blocos.push(`## Resumo da avaliação\n${a.resumo.trim()}`)
+  const resumo = resumoSemDesempate(a.resumo)
+  if (resumo) blocos.push(`## Resumo da avaliação\n${resumo}`)
   return blocos.join('\n\n')
 }
 
@@ -1117,6 +1129,7 @@ export async function aplicarDesempate(ordem: { avaliacaoId: string; criterio: s
       criterio: textos[i], modelo: modelo ? textoLimpo(modelo, 80) : null, por: u, em,
     }
     a.desempate = d
+    a.resumo = textoLimpo(resumoComDesempate(a.resumo, d), 10000)
     a.notaFinal = novas[i]
     a.atualizadoEm = em
     db.historico.push({

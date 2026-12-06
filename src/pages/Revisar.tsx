@@ -287,15 +287,11 @@ function Editor({ dados }: { dados: Awaited<ReturnType<typeof api.obterAvaliacao
                   )}
                 </tbody>
               </table>
-              {av.desempate && (
-                <div className="rounded-md border border-sol-300 bg-sol-100/50 px-3 py-2.5 text-[14px]" data-criterio-desempate>
-                  <h3 className="mb-1 font-sans text-[14px] font-semibold">Critério desempate</h3>
-                  <p className="text-cinza-800">{api.textoDoDesempate(av.desempate)}</p>
-                  {!desempateValido && <p className="mt-1.5 text-aviso-700">A nota ou a situação mudou nesta revisão: ao salvar, o desempate é desfeito e o projeto volta a ser comparado no Ranking.</p>}
-                </div>
+              {av.desempate && !desempateValido && (
+                <p className="flex items-start gap-2 rounded-md bg-aviso-50 px-3 py-2.5 text-[14px] text-aviso-700"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />A nota ou a situação mudou nesta revisão: ao salvar, o desempate é desfeito, o critério de desempate sai do resumo e o projeto volta a ser comparado no Ranking.</p>
               )}
               {nota.pendentes > 0 && <p className="flex items-start gap-2 rounded-md bg-aviso-50 px-3 py-2.5 text-[14px] text-aviso-700"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{nota.pendentes} {nota.pendentes === 1 ? 'critério ainda sem nível' : 'critérios ainda sem nível'}.</p>}
-              <Campo rotulo="Resumo da avaliação" dica="Aparece para quem consultar o projeto.">
+              <Campo rotulo="Resumo da avaliação" dica={av.desempate ? 'Aparece para quem consultar o projeto. O parágrafo "Critério desempate" é mantido pelo Ranking.' : 'Aparece para quem consultar o projeto.'}>
                 {(p) => <AreaTexto {...p} rows={6} value={resumo} onChange={(e) => { setResumo(e.target.value); setSujo(true) }} />}
               </Campo>
               <fieldset>

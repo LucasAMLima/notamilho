@@ -102,10 +102,10 @@ try {
 
   await w.getByRole('link', { name: 'Projeto A' }).first().click()
   await w.getByRole('tab', { name: 'Avaliação' }).click()
-  const rel = w.locator('[data-criterio-desempate]')
-  await rel.getByText('Critério desempate').waitFor()
-  await rel.getByText('2º de 3 projetos empatados com 66,6 (ajuste de -0,1, de 66,6 para 66,5). A horta do Projeto A').waitFor()
-  passo('relatório do projeto mostra o item "Critério desempate"')
+  const rel = w.locator('[data-resumo]')
+  await rel.getByText('Critério desempate: 2º de 3 projetos empatados com 66,6 (ajuste de -0,1, de 66,6 para 66,5). A horta do Projeto A', { exact: false }).waitFor()
+  if (!av('aA').resumo.startsWith('Resumo de pA.\n\nCritério desempate: 2º de 3')) falha(`resumo do Projeto A: ${av('aA').resumo}`)
+  passo('Resumo da avaliação ganha o parágrafo "Critério desempate"')
 
   await w.getByRole('link', { name: 'Avaliações' }).first().click()
   const arqCsv = path.join(tmp, 'avaliacoes.csv')
@@ -127,8 +127,9 @@ try {
   await w.keyboard.press('Control+s')
   for (let i = 0; i < 50 && dados().avaliacoes.find((a) => a.id === 'aA').desempate; i++) await new Promise((r) => setTimeout(r, 100))
   const aA = dados().avaliacoes.find((a) => a.id === 'aA')
+  if (aA.resumo !== 'Resumo de pA.') falha(`critério de desempate deveria sair do resumo: ${aA.resumo}`)
   if (aA.desempate || aA.notaFinal !== 83.3) falha(`desempate deveria sair e a nota virar 83,3: ${JSON.stringify({ nota: aA.notaFinal, d: !!aA.desempate })}`)
-  passo('mudar a nota na revisão desfaz o desempate (e registra no histórico)')
+  passo('mudar a nota na revisão desfaz o desempate e tira o critério do resumo')
 
   const relevantes = erros.filter((e) => !/Autofill|DevTools/.test(e))
   if (relevantes.length) falha(`erros no console: ${relevantes.join(' | ')}`)
