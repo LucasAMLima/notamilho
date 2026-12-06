@@ -18,6 +18,14 @@ process.stdin.on('end', () => {
   linha({ type: 'system', subtype: 'init', model: 'modelo-de-teste', tools: ['Read', 'StructuredOutput'] })
   for (const a of arquivos) linha({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: `${process.cwd()}/${a}` } }] } })
   linha({ type: 'assistant', message: { content: [{ type: 'text', text: 'Li o material e comparei com a rubrica.' }] } })
+  if (esquema.properties.ordem) {
+    // Desempate: devolve os projetos na ordem inversa da recebida, cada um com um critério.
+    const ids = [...esquema.properties.ordem.items.properties.projeto.enum].reverse()
+    const dados = { resumo: 'Decidiu a clareza do vídeo.', ordem: ids.map((id, i) => ({ projeto: id, criterio: `Critério de teste ${i + 1} para ${id}.` })) }
+    linha({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'StructuredOutput', input: dados }] } })
+    setTimeout(() => linha({ type: 'result', subtype: 'success', is_error: false, result: JSON.stringify(dados), structured_output: dados }), 300)
+    return
+  }
   const crit = esquema.properties.criterios.items.properties
   const dados = {
     resumo: 'Resumo do Claude Code de teste.',

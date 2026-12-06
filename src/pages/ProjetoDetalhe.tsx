@@ -86,6 +86,12 @@ export function ProjetoDetalhe() {
                   </div>
                   <p className="mt-1.5 text-[14px] text-cinza-600">{av.avaliador} · atualizada em {dataHora(av.atualizadoEm)}</p>
                   {av.resumo && <p className="mt-3 max-w-prose">{av.resumo}</p>}
+                  {av.desempate && (
+                    <div className="mt-3 max-w-prose rounded-md border border-sol-300 bg-sol-100/50 px-3 py-2.5 text-[14px]" data-criterio-desempate>
+                      <h3 className="mb-1 font-sans text-[14px] font-semibold">Critério desempate</h3>
+                      <p className="text-cinza-800">{api.textoDoDesempate(av.desempate)}</p>
+                    </div>
+                  )}
                 </div>
                 <div className="flex items-center gap-4">
                   <span className="num text-[34px] font-semibold">{av.notaFinal !== null ? fmtPontos(av.notaFinal) : <span className="text-cinza-400">—</span>}</span>

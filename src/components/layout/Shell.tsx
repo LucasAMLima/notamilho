@@ -1,6 +1,6 @@
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ClipboardCheck, FolderKanban, Home, Menu, Monitor, Moon, ScrollText, Settings, Sun, X } from 'lucide-react'
+import { ClipboardCheck, FolderKanban, Home, Menu, Monitor, Moon, ScrollText, Settings, Sun, Trophy, X } from 'lucide-react'
 import { definirTema, useTema, type Tema } from '@/lib/tema'
 import { useEffect, useState } from 'react'
 import * as api from '@/lib/api'
@@ -10,6 +10,7 @@ const itens = [
   { para: '/', rotulo: 'Início', icone: Home, exato: true },
   { para: '/projetos', rotulo: 'Projetos', icone: FolderKanban },
   { para: '/avaliacoes', rotulo: 'Avaliações', icone: ClipboardCheck },
+  { para: '/ranking', rotulo: 'Ranking', icone: Trophy },
   { para: '/rubricas', rotulo: 'Rubricas', icone: ScrollText },
   { para: '/configuracoes', rotulo: 'Configurações', icone: Settings },
 ] as const

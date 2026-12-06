@@ -33,6 +33,8 @@ jobs:
         run: node testes/programa.mjs
       - name: Correção do vídeo com IA (Gemini falso)
         run: node testes/gemini.mjs && node testes/video-ia.mjs
+      - name: Desempate no ranking (Claude falso)
+        run: node testes/desempate.mjs
       - name: Instalador
         run: npx electron-builder --win --x64 --publish never
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

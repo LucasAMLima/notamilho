@@ -20,7 +20,7 @@ import {
 } from './distribuicao'
 import {
   PARTES,
-  type AnexoArquivo, type Avaliacao, type Configuracao, type NotaCriterio, type Pagina, type Parte, type ParteAvaliacao, type Projeto,
+  type AnexoArquivo, type Avaliacao, type Configuracao, type Desempate, type NotaCriterio, type Pagina, type Parte, type ParteAvaliacao, type Projeto,
   type RegistroHistorico, type Rubrica, type StatusAvaliacao, type StatusProjeto, type VideoRef,
 } from './types'
 
@@ -326,6 +326,7 @@ function ajustarAvaliacaoAosArquivos(av: Avaliacao, p: Projeto, antes: string) {
     av.status = 'rejeitado'
     av.notaFinal = null
     av.distribuicao = null
+    if (av.desempate) manterDesempate(av, null)
     av.atualizadoEm = agora()
     p.status = 'rejeitado'
     db.historico.push({ id: novoId('h'), avaliacaoId: av.id, usuarioId: autor(), acao: 'rejeitada', modelo: null, nota: null, observacao: motivoDaSituacao(presentes) ?? '', em: agora() })
@@ -384,7 +385,7 @@ function recalcularNota(a: Avaliacao, p: Projeto) {
     return pa && r ? [{ parte, rubrica: r, notas: pa.notas }] : []
   })
   a.distribuicao = pontos
-  a.notaFinal = presentes.length ? calcularNotaFinal(calculo, pontos).total : null
+  a.notaFinal = presentes.length ? manterDesempate(a, calcularNotaFinal(calculo, pontos).total) : null
   a.atualizadoEm = agora()
 }
 
@@ -457,14 +458,14 @@ export async function listarAvaliacoes(f: FiltroAvaliacoes = {}) {
 export async function exportarCsv(f: FiltroAvaliacoes) {
   const xs = filtrarAvaliacoes(f)
   const esc = celulaCsv
-  const cab = ['Projeto', 'Estudante', 'NRE', 'Ano', 'Arquivos', 'PDF', 'PPT', 'Vídeo', 'Nota final', 'Status', 'Avaliador']
+  const cab = ['Projeto', 'Estudante', 'NRE', 'Ano', 'Arquivos', 'PDF', 'PPT', 'Vídeo', 'Nota final', 'Status', 'Avaliador', 'Critério desempate']
   const linhas = xs.map((a) => {
     const p = db.projetos.find((x) => x.id === a.projetoId)
     const partes = notaPorParte(a)
     const pts = (k: Parte) => (partes[k] === undefined ? '' : fmtPontos(partes[k]!))
     return [
       a.projetoNome, a.estudante, p?.nre ?? '', a.anoEscolar ?? '', a.arquivos, pts('pdf'), pts('ppt'), pts('video'),
-      a.notaFinal === null ? '' : fmtPontos(a.notaFinal), a.status, a.avaliador,
+      a.notaFinal === null ? '' : fmtPontos(a.notaFinal), a.status, a.avaliador, a.desempate ? textoDoDesempate(a.desempate) : '',
     ].map(esc).join(';')
   })
   return '﻿' + [cab.map(esc).join(';'), ...linhas].join('\n')
@@ -604,8 +605,9 @@ export async function salvarRevisao(id: string, e: RevisaoEntrada) {
   const humano = e.situacao !== 'aguardando_revisao'
   Object.assign(a, {
     partes, distribuicao: pontos, resumo: textoLimpo(e.resumo, 8000), status: e.situacao, revisadoHumanamente: humano,
-    notaFinal: nota.total, revisadoPor: humano ? u : a.revisadoPor, atualizadoEm: agora(),
+    revisadoPor: humano ? u : a.revisadoPor, atualizadoEm: agora(),
   })
+  a.notaFinal = manterDesempate(a, nota.total)
   p.status = e.situacao
   db.historico.push({ id: novoId('h'), avaliacaoId: id, usuarioId: u, acao: 'revisao_manual', modelo: null, nota: nota.total, observacao: textoLimpo(e.observacao, 2000), em: agora() })
   await persistir()
@@ -919,4 +921,209 @@ export async function cadastrarPastaDeProjetos(planos: PlanoSubpasta[], onProgre
   }
   onProgresso?.(fila.length, fila.length, '')
   return r
+}
+
+/* ---------------- Ranking e desempate ---------------- */
+
+const r2 = (n: number) => Math.round(n * 100) / 100
+const ordinal = (n: number) => `${n}º`
+
+/** "Critério desempate" como aparece no relatório final e no CSV. */
+export function textoDoDesempate(d: Desempate) {
+  const ajuste = d.ajuste === 0 ? 'nota mantida' : `ajuste de ${fmtPontos(d.ajuste)}, de ${fmtPontos(d.notaBase)} para ${fmtPontos(r2(d.notaBase + d.ajuste))}`
+  return `${ordinal(d.posicao)} de ${d.empatados} projetos empatados com ${fmtPontos(d.notaEmpate)} (${ajuste}). ${d.criterio}`
+}
+
+/**
+ * O desempate só vale enquanto a nota da rubrica e a situação "Revisado" não mudam.
+ * Recebe a nota recém-calculada e devolve a nota final a gravar (com o ajuste, se ainda valer).
+ */
+function manterDesempate(a: Avaliacao, total: number | null): number | null {
+  const d = a.desempate
+  if (!d) return total
+  if (total !== null && a.status === 'revisado' && Math.abs(d.notaBase - total) < 0.001) return r2(total + d.ajuste)
+  delete a.desempate
+  const motivo = a.status !== 'revisado' ? 'a avaliação deixou de estar como Revisado' : `a nota mudou de ${fmtPontos(d.notaBase)} para ${fmtPontos(total ?? 0)}`
+  db.historico.push({ id: novoId('h'), avaliacaoId: a.id, usuarioId: autor(), acao: 'desempate', modelo: null, nota: total, observacao: `Desempate desfeito: ${motivo}. Confira o ranking de novo.`, em: agora() })
+  return total
+}
+
+export interface LinhaRanking {
+  avaliacaoId: string
+  projetoId: string
+  projetoNome: string
+  estudante: string
+  anoEscolar: number | null
+  nota: number
+  /** Posição no ranking; projetos empatados dividem a mesma posição. */
+  posicao: number
+  /** Id do grupo de empate (a nota), ou null se não está empatado. */
+  empate: string | null
+  desempate: Desempate | null
+}
+export interface GrupoEmpate { id: string; nota: number; posicao: number; avaliacaoIds: string[] }
+
+const chaveNota = (n: number) => r2(n).toFixed(2)
+
+/** Avaliações que entram no ranking: revisadas, com nota. */
+const doRanking = () => db.avaliacoes.filter((a) => a.status === 'revisado' && a.notaFinal !== null)
+
+/** Ranking dos projetos revisados (opcionalmente de um ano escolar), com os grupos de empate. */
+export async function obterRanking(f: { ano?: string } = {}) {
+  const linhas = doRanking().flatMap((a) => {
+    const p = db.projetos.find((x) => x.id === a.projetoId)
+    if (!p || (f.ano && String(p.anoEscolar ?? '') !== f.ano)) return []
+    return [{ a, p }]
+  }).sort((x, y) => y.a.notaFinal! - x.a.notaFinal! || x.p.nomeProjeto.localeCompare(y.p.nomeProjeto, 'pt-BR'))
+  const porNota = new Map<string, string[]>()
+  for (const { a } of linhas) porNota.set(chaveNota(a.notaFinal!), [...(porNota.get(chaveNota(a.notaFinal!)) ?? []), a.id])
+  const grupos: GrupoEmpate[] = []
+  const resultado: LinhaRanking[] = linhas.map(({ a, p }) => {
+    const k = chaveNota(a.notaFinal!)
+    const empatados = porNota.get(k)!
+    const posicao = linhas.findIndex((x) => chaveNota(x.a.notaFinal!) === k) + 1
+    if (empatados.length > 1 && empatados[0] === a.id) grupos.push({ id: k, nota: r2(a.notaFinal!), posicao, avaliacaoIds: empatados })
+    return {
+      avaliacaoId: a.id, projetoId: p.id, projetoNome: p.nomeProjeto, estudante: p.nomeEstudante, anoEscolar: p.anoEscolar,
+      nota: a.notaFinal!, posicao, empate: empatados.length > 1 ? k : null, desempate: a.desempate ? clone(a.desempate) : null,
+    }
+  })
+  const fora = db.avaliacoes.filter((a) => a.status === 'em_avaliacao' || a.status === 'aguardando_revisao').filter((a) => {
+    const p = db.projetos.find((x) => x.id === a.projetoId)
+    return !f.ano || String(p?.anoEscolar ?? '') === f.ano
+  }).length
+  return { linhas: resultado, grupos, naoRevisadas: fora }
+}
+
+/** Confere que as avaliações formam um grupo de empate válido e devolve-as com o projeto. */
+function grupoValido(ids: string[]) {
+  if (!Array.isArray(ids) || ids.length < 2) throw new ErroApi('Escolha pelo menos dois projetos empatados.')
+  if (ids.length > 30) throw new ErroApi('Desempate no máximo 30 projetos de uma vez.')
+  if (new Set(ids).size !== ids.length) throw new ErroApi('Projeto repetido no desempate.')
+  const itens = ids.map((id) => {
+    const a = db.avaliacoes.find((x) => x.id === id)
+    const p = a && db.projetos.find((x) => x.id === a.projetoId)
+    if (!a || !p) throw new ErroApi('Avaliação não encontrada.')
+    if (a.status !== 'revisado' || a.notaFinal === null) throw new ErroApi(`"${p.nomeProjeto}" não está revisado: só projetos revisados entram no ranking.`)
+    return { a, p }
+  })
+  const nota = itens[0].a.notaFinal!
+  if (itens.some((x) => chaveNota(x.a.notaFinal!) !== chaveNota(nota))) throw new ErroApi('Os projetos não estão mais empatados. Atualize o ranking.')
+  return { itens, nota: r2(nota) }
+}
+
+/** Relatório de correção já feito de um projeto, em texto: pontos de cada parte, nível e justificativa de cada critério, e o resumo. */
+function relatorioDaAvaliacao(a: Avaliacao) {
+  const pontos = notaPorParte(a)
+  const blocos: string[] = [`Nota final: ${fmtPontos(a.desempate?.notaBase ?? a.notaFinal ?? 0)} de ${NOTA_MAXIMA}`]
+  for (const parte of Object.keys(a.distribuicao ?? {}) as Parte[]) {
+    const pa = a.partes[parte]
+    const r = pa && db.rubricas.find((x) => x.id === pa.rubricaId)
+    if (!pa || !r) continue
+    const n = calcularNota(r, pa.notas)
+    const linhas = [`## ${NOMES_PARTE[parte]}: ${fmtPontos(pontos[parte] ?? 0)} de ${fmtPontos(a.distribuicao?.[parte] ?? 0)} pontos (rubrica "${r.nome}": ${fmtPontos(n.total)} de ${fmtPontos(n.maximoTotal)})`]
+    for (const c of [...r.criterios].sort((x, y) => x.ordem - y.ordem)) {
+      const nc = pa.notas.find((x) => x.criterioId === c.id)
+      let valor: string
+      if (c.desempate) valor = `critério de desempate da rubrica: ${nc?.notaLivre === null || nc?.notaLivre === undefined ? 'sem nota' : `${fmtPontos(nc.notaLivre)} de ${DESEMPATE_MAXIMO}`}`
+      else if (nc?.zerado) valor = 'zerado'
+      else {
+        const nivel = c.niveis.find((l) => l.id === nc?.nivelId)
+        valor = nivel ? `nível ${nivel.nivel} (${nivel.descricao}), ${fmtPontos(nivel.pontos)} pontos` : 'sem nível'
+      }
+      linhas.push(`- ${c.nome}: ${valor}`)
+      if (nc?.justificativa.trim()) linhas.push(`  Justificativa: ${nc.justificativa.trim().replace(/\n+/g, '\n  ')}`)
+    }
+    blocos.push(linhas.join('\n'))
+  }
+  if (a.resumo.trim()) blocos.push(`## Resumo da avaliação\n${a.resumo.trim()}`)
+  return blocos.join('\n\n')
+}
+
+export interface SugestaoDesempate { ordem: { avaliacaoId: string; criterio: string }[]; resumo: string; modelo: string }
+
+/**
+ * Pede ao Claude a ordem dos projetos empatados. Vão só os relatórios de correção já feitos
+ * e as rubricas (texto): nenhum PDF, apresentação ou vídeo é enviado de novo.
+ */
+export async function sugerirDesempate(ids: string[]): Promise<SugestaoDesempate> {
+  const { itens } = grupoValido(ids)
+  if (!(await iaDisponivel())) throw new ErroApi('Cadastre sua chave da IA em Configurações, ou escolha usar o plano Claude (Claude Code), para desempatar com IA.')
+  const rubricas = new Map<string, { titulo: string; rubrica: Rubrica }>()
+  for (const { a } of itens) {
+    for (const parte of Object.keys(a.distribuicao ?? {}) as Parte[]) {
+      const rid = a.partes[parte]?.rubricaId
+      const r = rid && db.rubricas.find((x) => x.id === rid)
+      if (!r) continue
+      const atual = rubricas.get(r.id)
+      const titulo = `Rubrica ${DA_PARTE[parte]}`
+      if (!atual) rubricas.set(r.id, { titulo, rubrica: clone(r) })
+      else if (!atual.titulo.includes(titulo)) atual.titulo += ` e ${titulo.replace('Rubrica ', '')}`
+    }
+  }
+  const chaves = itens.map((_, i) => `P${i + 1}`)
+  const resposta = await ponte.iaDesempatar({
+    rubricas: [...rubricas.values()], desempateMaximo: DESEMPATE_MAXIMO,
+    projetos: itens.map(({ a, p }, i) => ({ id: chaves[i], nome: p.nomeProjeto, relatorio: relatorioDaAvaliacao(a) })),
+  })
+  const dados = resposta.dados as { ordem?: { projeto?: unknown; criterio?: unknown }[]; resumo?: unknown }
+  const vistos = new Set<string>()
+  const ordem: SugestaoDesempate['ordem'] = []
+  for (const o of Array.isArray(dados?.ordem) ? dados.ordem : []) {
+    const k = chaves.indexOf(String(o?.projeto))
+    if (k < 0 || vistos.has(chaves[k])) continue
+    vistos.add(chaves[k])
+    // Se a IA citar os outros pelo código (P1, P2…), troca pelo nome do projeto.
+    const texto = String(o?.criterio ?? '').replace(/\bP(\d{1,2})\b/g, (m, n) => itens[Number(n) - 1]?.p.nomeProjeto ?? m)
+    ordem.push({ avaliacaoId: itens[k].a.id, criterio: textoLimpo(texto, 2000) })
+  }
+  if (!ordem.length) throw new ErroApi('A IA não devolveu uma ordem para estes projetos. Tente de novo ou ordene sem IA.')
+  // Se a IA esquecer algum projeto, ele vai para o fim, sem texto, para o professor decidir.
+  for (const [k, { a }] of itens.entries()) if (!vistos.has(chaves[k])) ordem.push({ avaliacaoId: a.id, criterio: '' })
+  return { ordem, resumo: textoLimpo(String(dados?.resumo ?? ''), 2000), modelo: textoLimpo(resposta.modelo, 80) }
+}
+
+/**
+ * Notas depois do desempate: o primeiro mantém a nota do empate e cada um dos seguintes
+ * fica um passo abaixo do anterior (0,1 ponto; 0,01 se não couber antes da próxima nota do ranking),
+ * sem chegar na nota de nenhum outro projeto revisado.
+ */
+export async function notasDoDesempate(ids: string[]) {
+  const { nota } = grupoValido(ids)
+  const abaixo = doRanking().filter((a) => !ids.includes(a.id) && a.notaFinal! < nota - 0.001).map((a) => a.notaFinal!)
+  const folga = nota - (abaixo.length ? Math.max(...abaixo) : 0)
+  const passo = [0.1, 0.01].find((p) => p * (ids.length - 1) < folga - 0.0001)
+  if (passo === undefined) throw new ErroApi('Não há espaço entre esta nota e a próxima do ranking para desempatar. Ajuste a nota pela revisão.')
+  return ids.map((_, i) => r2(nota - i * passo))
+}
+
+/**
+ * Aplica a ordem escolhida pelo professor: muda a nota final para não haver mais empate e
+ * guarda o "Critério desempate" de cada projeto, que aparece no relatório final e no CSV.
+ */
+export async function aplicarDesempate(ordem: { avaliacaoId: string; criterio: string }[], modelo: string | null) {
+  const u = autor()
+  const ids = ordem.map((o) => o.avaliacaoId)
+  const { itens, nota } = grupoValido(ids)
+  const textos = ordem.map((o) => textoLimpo(o.criterio, 2000))
+  const semTexto = textos.findIndex((t) => !t)
+  if (semTexto >= 0) throw new ErroApi(`Escreva o critério de desempate de "${itens[semTexto].p.nomeProjeto}".`)
+  const novas = await notasDoDesempate(ids)
+  const em = agora()
+  for (const [i, { a }] of itens.entries()) {
+    const notaBase = a.desempate?.notaBase ?? a.notaFinal!
+    const d: Desempate = {
+      notaBase, ajuste: r2(novas[i] - notaBase), notaEmpate: nota, posicao: i + 1, empatados: itens.length,
+      criterio: textos[i], modelo: modelo ? textoLimpo(modelo, 80) : null, por: u, em,
+    }
+    a.desempate = d
+    a.notaFinal = novas[i]
+    a.atualizadoEm = em
+    db.historico.push({
+      id: novoId('h'), avaliacaoId: a.id, usuarioId: u, acao: 'desempate', modelo: d.modelo, nota: novas[i],
+      observacao: textoDoDesempate(d), em,
+    })
+  }
+  await persistir()
+  return novas
 }
