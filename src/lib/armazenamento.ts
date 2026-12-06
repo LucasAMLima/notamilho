@@ -43,6 +43,13 @@ export interface PonteIdeathon {
   iaTestar(): Promise<boolean>
   iaAvaliar(pedido: unknown): Promise<{ dados: unknown; modelo: string }>
   iaImportarRubrica(pedido: { texto?: string; pdfBase64?: string; nomeArquivo?: string }): Promise<{ dados: unknown; modelo: string }>
+  /** Vídeo: Gemini (Google), com chave própria. */
+  iaTemChaveGemini(): Promise<boolean>
+  iaSalvarChaveGemini(chave: string): Promise<boolean>
+  iaModeloGemini(): Promise<string>
+  iaDefinirModeloGemini(modelo: string): Promise<string>
+  iaTestarGemini(): Promise<{ ok: boolean; modelo: string }>
+  iaAvaliarVideo(pedido: unknown): Promise<{ dados: unknown; modelo: string }>
   versao(): Promise<string>
 }
 
@@ -82,6 +89,12 @@ const ponteNavegador: PonteIdeathon = {
   iaTestar: semPrograma,
   iaAvaliar: semPrograma,
   iaImportarRubrica: semPrograma,
+  iaTemChaveGemini: async () => false,
+  iaSalvarChaveGemini: semPrograma,
+  iaModeloGemini: async () => 'gemini-3.8-flash',
+  iaDefinirModeloGemini: semPrograma,
+  iaTestarGemini: semPrograma,
+  iaAvaliarVideo: semPrograma,
   versao: async () => 'navegador',
 }
 

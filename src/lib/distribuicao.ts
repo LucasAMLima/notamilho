@@ -15,8 +15,8 @@ export const NOMES_PARTE: Record<Parte, string> = { pdf: 'PDF', ppt: 'Apresenta�
 export const DA_PARTE: Record<Parte, string> = { pdf: 'do PDF', ppt: 'da Apresentação (PPT)', video: 'do Vídeo' }
 export const NA_PARTE: Record<Parte, string> = { pdf: 'no PDF', ppt: 'na Apresentação (PPT)', video: 'no Vídeo' }
 export const NOMES_CURTOS: Record<Parte, string> = { pdf: 'PDF', ppt: 'PPT', video: 'Vídeo' }
-/** Partes que a IA pode corrigir; o vídeo é só do professor. */
-export const PARTES_COM_IA: Parte[] = ['pdf', 'ppt']
+/** Partes que a IA pode corrigir (PDF e PPT pelo Claude, vídeo pelo Gemini). A nota só vale depois da revisão do professor. */
+export const PARTES_COM_IA: Parte[] = ['pdf', 'ppt', 'video']
 
 export const chaveCenario = (presentes: Parte[]) => PARTES.filter((p) => presentes.includes(p)).join('+')
 

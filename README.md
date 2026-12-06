@@ -1,6 +1,6 @@
 # Ideathon
 
-Ideathon é um programa para Windows de avaliação de projetos do Agrinho: cadastro de projetos com PDF, apresentação (PPT) e vídeo, correção de cada parte com a sua rubrica, distribuição configurável dos 100 pontos, primeira leitura por IA (opcional, com chave própria), revisão humana, histórico e exportação no formato da planilha oficial. Tudo fica no computador de quem usa.
+Ideathon é um programa para Windows de avaliação de projetos do Agrinho: cadastro de projetos com PDF, apresentação (PPT) e vídeo, correção de cada parte com a sua rubrica, distribuição configurável dos 100 pontos, primeira leitura por IA (opcional, com chave própria; vídeo pelo Gemini), revisão humana, histórico e exportação no formato da planilha oficial. Tudo fica no computador de quem usa.
 
 ## Programa para Windows
 
@@ -40,7 +40,15 @@ Dois jeitos, escolhidos em Configurações:
 - **Plano Claude (Claude Code)**, o padrão: usa o plano Pro ou Max da pessoa, sem custo extra (gasta o limite de uso do plano). O Ideathon roda o Claude Code instalado no computador (`claude -p`, `electron/claudeCode.cjs`) numa pasta temporária com só a rubrica e a parte do projeto, só com a ferramenta de leitura (Read) liberada, sem MCP, plugins nem configurações do usuário, e recebe a nota em JSON validado pelo esquema (`--json-schema`). O andamento aparece num painel tipo console na tela de correção, com botão para cancelar. Instalação no Windows: `irm https://claude.ai/install.ps1 | iex` no PowerShell e depois `claude auth login`.
 - **Chave de API**: usa a API da Anthropic (modelo `claude-opus-5-5`) com a chave do usuário, cifrada no computador (Electron `safeStorage`), cobrada por uso.
 
-A IA corrige só o PDF e a apresentação, uma parte de cada vez, com a rubrica daquela parte: o PDF vai como documento; a apresentação .pptx/.odp vai como texto dos slides e das anotações. O vídeo nunca vai para a IA. A IA só sugere; a nota vale depois da revisão humana.
+O Claude corrige o PDF e a apresentação, uma parte de cada vez, com a rubrica daquela parte: o PDF vai como documento; a apresentação .pptx/.odp vai como texto dos slides e das anotações. A IA só sugere; a nota vale depois da revisão humana.
+
+### Vídeo com IA (Gemini, protótipo)
+O vídeo é corrigido pelo **Gemini** (Google), que assiste ao vídeo inteiro, imagem e fala juntas (`electron/gemini.cjs`). Em Configurações → **Vídeo: Gemini (Google)**: cole a chave de API do Gemini (crie em aistudio.google.com → Get API key; fica cifrada com `safeStorage`) e, se quiser, troque o modelo (padrão `gemini-3.8-flash`).
+
+- **Vídeo no computador** (.mp4, .mov, .webm, .avi, .wmv, até 2 GB): é enviado à Files API do Gemini com nome genérico, analisado e apagado de lá ao terminar. `.mkv` não é aceito pelo Gemini.
+- **Link do YouTube** (público ou não listado): o Gemini assiste pelo link. Links do Google Drive e de outros sites não funcionam: baixe o vídeo e escolha o arquivo.
+- Na tela de **Revisar**, no critério do vídeo, **Avaliar Vídeo com IA** mostra o andamento num painel e aplica o nível sugerido de cada critério, com a justificativa e os **momentos do vídeo (MM:SS)** usados como evidência. O professor confere (abrindo o vídeo nesses momentos), ajusta e salva: só então vira nota. O histórico registra o modelo usado.
+- Testes: `node testes/gemini.mjs` (serviço) e `npm run build && xvfb-run -a node testes/video-ia.mjs` (programa), os dois contra um Gemini falso local (`testes/gemini-falso.mjs`).
 
 ## Stack
 React 19 + TypeScript + Vite, TanStack Router (rotas com code splitting) e TanStack Query, Tailwind CSS 4, Radix (dialog e tabs), lucide-react, sonner (toasts), fflate (cópia de segurança em .zip e leitura do texto do .pptx).
@@ -49,7 +57,7 @@ React 19 + TypeScript + Vite, TanStack Router (rotas com code splitting) e TanSt
 
 | O quê | Onde |
 |---|---|
-| Processo principal: janela, pasta de dados, anexos, cópia de segurança, IA | `electron/main.cjs`, `electron/anexos.cjs`, `electron/backup.cjs`, `electron/ia.cjs`, `electron/claudeCode.cjs` |
+| Processo principal: janela, pasta de dados, anexos, cópia de segurança, IA | `electron/main.cjs`, `electron/anexos.cjs`, `electron/backup.cjs`, `electron/ia.cjs`, `electron/claudeCode.cjs`, `electron/gemini.cjs` |
 | Ponte entre o app e o processo principal | `electron/preload.cjs`, `src/lib/armazenamento.ts` |
 | Camada de dados e validações | `src/lib/api.ts` |
 | Primeira abertura e Configurações | `src/pages/PrimeiraAbertura.tsx`, `src/pages/Configuracoes.tsx` |
@@ -72,7 +80,7 @@ No programa: janela com `contextIsolation`, `sandbox` e sem `nodeIntegration`; o
 
 - **Status único** (projeto e avaliação): Pendente → Em avaliação → Aguardando revisão → Revisado, ou Rejeitado.
 - **Uma avaliação por projeto.** Projetos podem repetir o nome (mesmo tema), mas não para o mesmo estudante.
-- **Cinco combinações de arquivos.** PDF + vídeo (50 + 50) e PPT + vídeo (50 + 50) valem nota; os pontos são editáveis em Configurações e cada combinação soma 100. Só PDF, só PPT ou só vídeo: o projeto é rejeitado ao criar a avaliação (e volta para correção se os arquivos forem completados). PDF e PPT juntos não são aceitos no cadastro. PDF e PPT podem ser corrigidos pelo professor ou pela IA; o vídeo, só pelo professor.
+- **Cinco combinações de arquivos.** PDF + vídeo (50 + 50) e PPT + vídeo (50 + 50) valem nota; os pontos são editáveis em Configurações e cada combinação soma 100. Só PDF, só PPT ou só vídeo: o projeto é rejeitado ao criar a avaliação (e volta para correção se os arquivos forem completados). PDF e PPT juntos não são aceitos no cadastro. PDF e PPT podem ser corrigidos pelo professor ou pela IA (Claude); o vídeo, pelo professor ou pela IA (Gemini). Em todos, a nota vale depois da revisão do professor.
 - **Pontos de uma parte** = (nota na rubrica da parte ÷ máximo da rubrica) × pontos da parte no cenário. Se os arquivos do projeto mudam, a nota já salva é recalculada no novo cenário.
 - **Adicionar pasta de projetos** (em Projetos, ao lado de Novo projeto): escolha uma pasta com uma subpasta por projeto. Cada subpasta vira um projeto com o nome dela (só o nome, sem estudante). Dentro: PDF + vídeo ou PPT (.pptx/.odp) + vídeo. Com um arquivo só (só PDF, só PPT ou só vídeo), o projeto é cadastrado e rejeitado automaticamente. Ficam de fora, com o motivo na prévia: pasta com PDF e PPT juntos, mais de um arquivo do mesmo tipo, .ppt antigo, nenhum arquivo aceito ou nome já cadastrado. Teste: `xvfb-run -a node testes/pasta-projetos.mjs`.
 - **Rubrica** abre em leitura (`/rubricas/:id`) e é editada em `/rubricas/:id/editar`.

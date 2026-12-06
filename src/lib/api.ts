@@ -617,18 +617,28 @@ export async function iaDisponivel() {
   return (await ponte.iaModo()) === 'claude-code' || (await ponte.iaTemChave())
 }
 
-export interface IaCriterio { criterioId: string; nivel: number | null; itensAtendidos: string[]; zerado: boolean; notaDesempate: number | null; justificativa: string }
+export interface IaCriterio { criterioId: string; nivel: number | null; itensAtendidos: string[]; zerado: boolean; notaDesempate: number | null; justificativa: string; momentos?: { tempo: string; descricao: string }[] }
+
+/** No vídeo, a IA aponta os momentos (MM:SS) que sustentam a nota: entram na justificativa, uma linha cada. */
+function comMomentos(justificativa: string, momentos: unknown) {
+  if (!Array.isArray(momentos)) return justificativa
+  const linhas = momentos
+    .filter((m): m is { tempo: string; descricao: string } => !!m && typeof m.tempo === 'string' && /^\d{1,2}:\d{2}(:\d{2})?$/.test(m.tempo.trim()))
+    .slice(0, 6)
+    .map((m) => `• ${m.tempo.trim()} — ${String(m.descricao ?? '').trim()}`)
+  return linhas.length ? `${justificativa.trim()}\n\nNo vídeo:\n${linhas.join('\n')}` : justificativa
+}
 
 /**
  * Correção automática de uma parte (PDF ou apresentação) com a IA (Claude),
  * usando a chave cadastrada em Configurações. O processo principal lê o
  * arquivo da pasta de dados e manda para a IA junto com a rubrica da parte.
  * A resposta é conferida aqui contra a rubrica antes de virar sugestão na tela.
- * O vídeo não passa pela IA: é avaliado só pelo professor.
+ * O vídeo vai para o Gemini (chave própria, em Configurações), que devolve também os momentos do vídeo usados como evidência.
  */
 export async function avaliarComIA(id: string, parte: Parte): Promise<{ notas: NotaCriterio[]; resumo: string }> {
   const u = autor()
-  if (!PARTES_COM_IA.includes(parte)) throw new ErroApi('O vídeo é avaliado só pelo professor.')
+  if (!PARTES_COM_IA.includes(parte)) throw new ErroApi('Esta parte não pode ser avaliada pela IA.')
   const a = db.avaliacoes.find((x) => x.id === id)
   if (!a) throw new ErroApi('Avaliação não encontrada.')
   const p = db.projetos.find((x) => x.id === a.projetoId)
@@ -638,11 +648,22 @@ export async function avaliarComIA(id: string, parte: Parte): Promise<{ notas: N
   if (motivo) throw new ErroApi(motivo)
   prepararPartes(a, p)
   const r = db.rubricas.find((x) => x.id === a.partes[parte]!.rubricaId)!
-  if (!(await iaDisponivel())) throw new ErroApi('Cadastre sua chave da IA em Configurações para usar a correção automática, ou escolha usar o plano Claude (Claude Code).')
-  const resposta = await ponte.iaAvaliar({
-    parte, rubrica: r, desempateMaximo: DESEMPATE_MAXIMO,
-    projeto: { id: p.id, nomeProjeto: p.nomeProjeto, anoEscolar: p.anoEscolar },
-  })
+  let resposta: { dados: unknown; modelo: string }
+  if (parte === 'video') {
+    // O vídeo vai para o Gemini, que entende imagem e áudio juntos
+    if (!(await ponte.iaTemChaveGemini())) throw new ErroApi('Cadastre a chave do Gemini em Configurações para a IA avaliar o vídeo.')
+    resposta = await ponte.iaAvaliarVideo({
+      rubrica: r, desempateMaximo: DESEMPATE_MAXIMO,
+      projeto: { nomeProjeto: p.nomeProjeto, anoEscolar: p.anoEscolar },
+      video: { tipo: p.video!.tipo, endereco: p.video!.endereco },
+    })
+  } else {
+    if (!(await iaDisponivel())) throw new ErroApi('Cadastre sua chave da IA em Configurações para usar a correção automática, ou escolha usar o plano Claude (Claude Code).')
+    resposta = await ponte.iaAvaliar({
+      parte, rubrica: r, desempateMaximo: DESEMPATE_MAXIMO,
+      projeto: { id: p.id, nomeProjeto: p.nomeProjeto, anoEscolar: p.anoEscolar },
+    })
+  }
   const dados = resposta.dados as { resumo?: unknown; criterios?: IaCriterio[] }
   const porCriterio = new Map((Array.isArray(dados?.criterios) ? dados.criterios : []).map((c) => [c.criterioId, c]))
   const brutas: NotaCriterio[] = r.criterios.map((c) => {
@@ -655,7 +676,7 @@ export async function avaliarComIA(id: string, parte: Parte): Promise<{ notas: N
       itensMarcados: Array.isArray(ia.itensAtendidos) ? ia.itensAtendidos.map(String) : [],
       zerado: !!ia.zerado,
       notaLivre: desempate,
-      justificativa: String(ia.justificativa ?? ''),
+      justificativa: comMomentos(String(ia.justificativa ?? ''), ia.momentos),
     }
   })
   const notas = validarNotas(r, brutas)

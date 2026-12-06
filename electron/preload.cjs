@@ -40,5 +40,11 @@ contextBridge.exposeInMainWorld('ideathon', {
   iaTestar: () => chamar('ia:testar'),
   iaAvaliar: (pedido) => chamar('ia:avaliar', pedido),
   iaImportarRubrica: (pedido) => chamar('ia:importarRubrica', pedido),
+  iaTemChaveGemini: () => chamar('ia:temChaveGemini'),
+  iaSalvarChaveGemini: (chave) => chamar('ia:salvarChaveGemini', chave),
+  iaModeloGemini: () => chamar('ia:modeloGemini'),
+  iaDefinirModeloGemini: (modelo) => chamar('ia:definirModeloGemini', modelo),
+  iaTestarGemini: () => chamar('ia:testarGemini'),
+  iaAvaliarVideo: (pedido) => chamar('ia:avaliarVideo', pedido),
   versao: () => chamar('app:versao'),
 })
