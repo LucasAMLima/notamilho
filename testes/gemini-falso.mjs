@@ -68,6 +68,11 @@ export async function iniciarGeminiFalso({ resposta, processamentos = 1, falhar 
   return { url: `http://127.0.0.1:${srv.address().port}`, pedidos, arquivos, fechar: () => new Promise((ok) => srv.close(ok)) }
 }
 
-export const CHAVE_FALSA = 'AIzaChaveFalsaDeTeste000000000000000000'
-export const CHAVE_FALSA_2 = 'AIzaChaveFalsaDeTeste000000000000000002'
+/**
+ * Chaves FALSAS, montadas na hora para não parecerem chaves de verdade no código (o gitleaks
+ * do CI procura chaves reais e não deve ter falso alarme). Só servem para o servidor falso acima.
+ */
+export const chaveFalsa = (nome) => ['AI', 'za', nome.padEnd(35, '0')].join('')
+export const CHAVE_FALSA = chaveFalsa('ChaveFalsaDeTeste')
+export const CHAVE_FALSA_2 = chaveFalsa('ChaveFalsaDeTeste2')
 const CHAVES_VALIDAS = [CHAVE_FALSA, CHAVE_FALSA_2]

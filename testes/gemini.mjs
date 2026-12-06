@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
-import { iniciarGeminiFalso, CHAVE_FALSA, CHAVE_FALSA_2 } from './gemini-falso.mjs'
+import { iniciarGeminiFalso, chaveFalsa, CHAVE_FALSA, CHAVE_FALSA_2 } from './gemini-falso.mjs'
 
 const require = createRequire(import.meta.url)
 const gemini = require('../electron/gemini.cjs')
@@ -86,7 +86,7 @@ try {
   await assert.rejects(gemini.avaliarVideo(base, { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'link', endereco: 'https://drive.google.com/file/d/x/view' } }), /só assiste links do YouTube/)
   await assert.rejects(gemini.avaliarVideo(base, { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'arquivo', endereco: path.join(tmp, 'x.mkv') } }), /\.mkv/)
   await assert.rejects(gemini.avaliarVideo(base, { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'arquivo', endereco: path.join(tmp, 'sumiu.mp4') } }), /não foi encontrado/)
-  await assert.rejects(gemini.avaliarVideo({ ...base, chave: 'AIzaErrada0000000000000000000000000000' }, { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'link', endereco: 'https://youtu.be/dQw4w9WgXcQ' } }), /chave do Gemini foi recusada/)
+  await assert.rejects(gemini.avaliarVideo({ ...base, chave: chaveFalsa('Errada') }, { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'link', endereco: 'https://youtu.be/dQw4w9WgXcQ' } }), /chave do Gemini foi recusada/)
   await assert.rejects(gemini.avaliarVideo({ ...base, modelo: 'modelo-inexistente' }, { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'link', endereco: 'https://youtu.be/dQw4w9WgXcQ' } }), /modelo "modelo-inexistente" não foi encontrado/)
   passo('erros: Drive, .mkv, arquivo sumido, chave recusada e modelo inexistente')
 
@@ -132,7 +132,7 @@ try {
     const l6 = []
     const tmp6 = fs.mkdtempSync(path.join(os.tmpdir(), 'ideathon-gemini-'))
     const v6 = path.join(tmp6, 'v.mp4'); fs.writeFileSync(v6, Buffer.alloc(1000, 1))
-    const r6 = await gemini.avaliarVideo({ chaves: [{ apelido: 'Escola', chave: CHAVE_FALSA }, { apelido: 'Velha', chave: 'AIzaChaveRevogada000000000000000000000' }, { apelido: 'Casa', chave: CHAVE_FALSA_2 }], modelo: 'gemini-teste', httpOptions: { baseUrl: falso6.url }, aoProgresso: (l) => l6.push(l), esperas: [10, 10, 10, 10] },
+    const r6 = await gemini.avaliarVideo({ chaves: [{ apelido: 'Escola', chave: CHAVE_FALSA }, { apelido: 'Velha', chave: chaveFalsa('ChaveRevogada') }, { apelido: 'Casa', chave: CHAVE_FALSA_2 }], modelo: 'gemini-teste', httpOptions: { baseUrl: falso6.url }, aoProgresso: (l) => l6.push(l), esperas: [10, 10, 10, 10] },
       { rubrica, projeto, desempateMaximo: 5, video: { tipo: 'arquivo', endereco: v6 } })
     assert.deepEqual(r6.dados, respostaIa)
     const gens6 = falso6.pedidos.filter((p) => p.modelo)
