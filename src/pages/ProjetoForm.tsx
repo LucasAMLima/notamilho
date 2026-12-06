@@ -222,7 +222,7 @@ function SlotVideo({ atual, valor, modo, aoMudarModo, link, aoMudarLink, erro, a
         </div>
       )}
       {erro ? <p role="alert" className="text-[13px] font-medium text-erro-700">{erro}</p>
-        : <p className="text-[13px] text-cinza-600">O vídeo não é copiado: o programa guarda só onde ele está. Se o arquivo for movido ou apagado, escolha de novo. O vídeo é corrigido só pelo professor e não entra na cópia de segurança.</p>}
+        : <p className="text-[13px] text-cinza-600">O vídeo não é copiado: o programa guarda só onde ele está. Se o arquivo for movido ou apagado, escolha de novo. O vídeo não entra na cópia de segurança. Para a IA (Gemini) avaliar, use um arquivo de vídeo ou um link do YouTube.</p>}
     </fieldset>
   )
 }

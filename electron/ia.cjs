@@ -4,7 +4,7 @@
  * - Dois jeitos de usar: chave de API (cifrada no computador com safeStorage, nunca chega
  *   à janela do app) ou o plano Claude pelo Claude Code instalado (ver claudeCode.cjs).
  * - Só sai do computador o necessário: a rubrica e a parte do projeto avaliada
- *   (o PDF, ou o texto dos slides da apresentação). O vídeo nunca é enviado.
+ *   (o PDF, ou o texto dos slides da apresentação). O vídeo vai para o Gemini, à parte (gemini.cjs).
  */
 const Anthropic = require('@anthropic-ai/sdk').default
 const claudeCode = require('./claudeCode.cjs')
@@ -150,10 +150,59 @@ function conteudoDaParte(parte, anexo) {
 
 exports.textoDaApresentacao = (ext, bytes) => (ext === 'odp' ? odpEmTexto(bytes) : pptxEmTexto(bytes))
 
+/** A rubrica em texto, critério por critério, com níveis, regras e itens (ids incluídos). */
+function textoDaRubrica(rubrica, desempateMaximo) {
+  return rubrica.criterios.map((c) => [
+    `### Critério ${c.id}: ${c.nome}${c.desempate ? ` (DESEMPATE: nota livre de 0 a ${desempateMaximo})` : ''}`,
+    c.foco && `Foco: ${c.foco}`,
+    c.permiteZerar && `Pode ser zerado se: ${c.condicaoZerar}`,
+    ...(c.desempate ? [] : c.niveis.map((l) => [
+      `- Nível ${l.nivel} (${l.pontos} pts) ${l.descricao}${l.regra ? ` — regra: ${l.regra}` : ''}`,
+      ...l.itens.map((i) => `    - item ${i.id}${i.obrigatorio ? ' [obrigatório]' : ''}: ${i.texto}`),
+    ].join('\n'))),
+  ].filter(Boolean).join('\n')).join('\n\n')
+}
+
+/**
+ * Esquema JSON da resposta da correção. Com `momentos`, cada critério traz também os
+ * momentos do vídeo (MM:SS) que servem de evidência.
+ */
+function esquemaCorrecao(rubrica, { momentos = false } = {}) {
+  const idsCriterios = rubrica.criterios.map((c) => c.id)
+  const idsItens = rubrica.criterios.flatMap((c) => c.niveis.flatMap((l) => l.itens.map((i) => i.id)))
+  const props = {
+    criterioId: { type: 'string', enum: idsCriterios },
+    nivel: { anyOf: [{ type: 'integer', enum: [0, 1, 2, 3] }, { type: 'null' }] },
+    itensAtendidos: { type: 'array', items: idsItens.length ? { type: 'string', enum: idsItens } : { type: 'string' } },
+    zerado: { type: 'boolean' },
+    notaDesempate: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+    justificativa: { type: 'string' },
+  }
+  if (momentos) {
+    props.momentos = {
+      type: 'array',
+      items: {
+        type: 'object', additionalProperties: false, required: ['tempo', 'descricao'],
+        properties: { tempo: { type: 'string', description: 'Momento do vídeo no formato MM:SS' }, descricao: { type: 'string' } },
+      },
+    }
+  }
+  return {
+    type: 'object', additionalProperties: false, required: ['resumo', 'criterios'],
+    properties: {
+      resumo: { type: 'string' },
+      criterios: { type: 'array', items: { type: 'object', additionalProperties: false, required: Object.keys(props), properties: props } },
+    },
+  }
+}
+
+exports.textoDaRubrica = textoDaRubrica
+exports.esquemaCorrecao = esquemaCorrecao
+
 /* ---------------- Correção ---------------- */
 
 const SISTEMA_CORRECAO = `Você é avaliador do concurso Agrinho (Paraná). Corrija UMA parte do projeto de um estudante da educação básica usando SOMENTE a rubrica fornecida para essa parte.
-As partes possíveis são o trabalho escrito (PDF) e a apresentação de slides (PPT). O vídeo é avaliado só pelo professor e não é sua tarefa.
+As partes possíveis aqui são o trabalho escrito (PDF) e a apresentação de slides (PPT).
 Para cada critério: leia os itens de cada nível, marque os itens que o material comprovadamente atende e escolha o nível que a regra do nível permite. Na dúvida, fique com o nível mais baixo e diga o que faltou.
 Justificativas curtas (1 a 3 frases), em português, citando evidências concretas (página, seção, número do slide, trecho).
 Quando a apresentação vier só em texto, lembre que imagens e gráficos dos slides não aparecem: não penalize a parte visual por isso; avalie o que o texto mostra e diga na justificativa quando algo não pôde ser verificado.
@@ -165,45 +214,14 @@ const NOME_PARTE = { pdf: 'Trabalho escrito (PDF)', ppt: 'Apresentação (slides
 
 exports.avaliar = async (via, pedido, lerAnexo) => {
   const { parte, rubrica, projeto, desempateMaximo } = pedido ?? {}
-  if (!Object.hasOwn(NOME_PARTE, parte)) throw new Error('A IA corrige só o PDF e a apresentação. O vídeo é corrigido pelo professor.')
+  if (!Object.hasOwn(NOME_PARTE, parte)) throw new Error('Parte do projeto inválida para esta correção.')
   if (!rubrica?.criterios?.length || !projeto?.id) throw new Error('Pedido de correção incompleto.')
   const anexo = await lerAnexo(String(projeto.id), parte)
   if (!anexo) throw new Error(`O arquivo de ${parte === 'pdf' ? 'PDF' : 'apresentação'} deste projeto não está na pasta de dados. Anexe de novo na edição do projeto.`)
   const material = conteudoDaParte(parte, anexo)
 
-  const rubricaTexto = rubrica.criterios.map((c) => [
-    `### Critério ${c.id}: ${c.nome}${c.desempate ? ` (DESEMPATE: nota livre de 0 a ${desempateMaximo})` : ''}`,
-    c.foco && `Foco: ${c.foco}`,
-    c.permiteZerar && `Pode ser zerado se: ${c.condicaoZerar}`,
-    ...(c.desempate ? [] : c.niveis.map((l) => [
-      `- Nível ${l.nivel} (${l.pontos} pts) ${l.descricao}${l.regra ? ` — regra: ${l.regra}` : ''}`,
-      ...l.itens.map((i) => `    - item ${i.id}${i.obrigatorio ? ' [obrigatório]' : ''}: ${i.texto}`),
-    ].join('\n'))),
-  ].filter(Boolean).join('\n')).join('\n\n')
-
-  const idsCriterios = rubrica.criterios.map((c) => c.id)
-  const idsItens = rubrica.criterios.flatMap((c) => c.niveis.flatMap((l) => l.itens.map((i) => i.id)))
-  const esquema = {
-    type: 'object', additionalProperties: false, required: ['resumo', 'criterios'],
-    properties: {
-      resumo: { type: 'string' },
-      criterios: {
-        type: 'array',
-        items: {
-          type: 'object', additionalProperties: false,
-          required: ['criterioId', 'nivel', 'itensAtendidos', 'zerado', 'notaDesempate', 'justificativa'],
-          properties: {
-            criterioId: { type: 'string', enum: idsCriterios },
-            nivel: { anyOf: [{ type: 'integer', enum: [0, 1, 2, 3] }, { type: 'null' }] },
-            itensAtendidos: { type: 'array', items: idsItens.length ? { type: 'string', enum: idsItens } : { type: 'string' } },
-            zerado: { type: 'boolean' },
-            notaDesempate: { anyOf: [{ type: 'number' }, { type: 'null' }] },
-            justificativa: { type: 'string' },
-          },
-        },
-      },
-    },
-  }
+  const rubricaTexto = textoDaRubrica(rubrica, desempateMaximo)
+  const esquema = esquemaCorrecao(rubrica)
   const cabecalho = [
     `# Rubrica: ${rubrica.nome}\n\n${rubricaTexto}`,
     `# Projeto\nNome: ${projeto.nomeProjeto}\nAno escolar: ${projeto.anoEscolar || 'não informado'}\nParte avaliada: ${NOME_PARTE[parte]}${material.tipo === 'texto' ? ' (texto extraído dos slides)' : ''}${material.cortado ? '\n(Conteúdo cortado por tamanho: avalie o que está abaixo.)' : ''}`,

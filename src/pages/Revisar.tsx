@@ -251,9 +251,11 @@ function Editor({ dados }: { dados: Awaited<ReturnType<typeof api.obterAvaliacao
                   <Sparkles className="size-4" aria-hidden />{ia.isPending && ia.variables === parteAtual.parte ? 'Avaliando…' : `Avaliar ${NOMES_CURTOS[parteAtual.parte]} com IA`}
                 </Botao>
               ) : null}
-              {consoleParte === parteAtual.parte && modoIa.data === 'claude-code' && <ConsoleIa linhas={progresso} rodando={ia.isPending} titulo={`Claude Code · ${NOMES_CURTOS[parteAtual.parte]}`} />}
-              {!PARTES_COM_IA.includes(parteAtual.parte) && (
-                <p className="rounded-md bg-cinza-50 px-3 py-2 text-[14px] text-cinza-700">O vídeo é avaliado só pelo professor. Abra o vídeo acima e marque os critérios.</p>
+              {consoleParte === parteAtual.parte && (parteAtual.parte === 'video' || modoIa.data === 'claude-code') && (
+                <ConsoleIa linhas={progresso} rodando={ia.isPending} titulo={parteAtual.parte === 'video' ? 'Gemini · Vídeo' : `Claude Code · ${NOMES_CURTOS[parteAtual.parte]}`} />
+              )}
+              {parteAtual.parte === 'video' && (
+                <p className="rounded-md bg-cinza-50 px-3 py-2 text-[14px] text-cinza-700">A IA (Gemini) assiste ao vídeo e sugere o nível de cada critério, com os momentos do vídeo que usou como evidência. Abra o vídeo acima para conferir esses momentos antes de salvar.</p>
               )}
             </Cartao>
           )}

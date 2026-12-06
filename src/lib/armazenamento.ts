@@ -6,6 +6,7 @@
  * Rodando no navegador (npm run dev), cai num modo de teste que usa o localStorage.
  */
 export type ModoIa = 'claude-code' | 'api'
+export interface SituacaoChave { cadastrada: boolean; em: string | null }
 export interface SituacaoClaudeCode { instalado: boolean; logado: boolean; versao: string | null; caminho: string | null; metodo: string | null; erro?: string }
 export interface LinhaProgresso { tipo: 'info' | 'texto' | 'pensando' | 'ferramenta' | 'aviso' | 'ok'; texto: string }
 
@@ -43,6 +44,14 @@ export interface PonteIdeathon {
   iaTestar(): Promise<boolean>
   iaAvaliar(pedido: unknown): Promise<{ dados: unknown; modelo: string }>
   iaImportarRubrica(pedido: { texto?: string; pdfBase64?: string; nomeArquivo?: string }): Promise<{ dados: unknown; modelo: string }>
+  /** Vídeo: Gemini (Google), com chave própria. */
+  /** Se existe chave do Gemini e quando foi cadastrada. A chave nunca volta para a janela. */
+  iaChaveGemini(): Promise<SituacaoChave>
+  iaSalvarChaveGemini(chave: string): Promise<SituacaoChave>
+  iaModeloGemini(): Promise<string>
+  iaDefinirModeloGemini(modelo: string): Promise<string>
+  iaTestarGemini(): Promise<{ ok: boolean; modelo: string }>
+  iaAvaliarVideo(pedido: unknown): Promise<{ dados: unknown; modelo: string }>
   versao(): Promise<string>
 }
 
@@ -82,6 +91,12 @@ const ponteNavegador: PonteIdeathon = {
   iaTestar: semPrograma,
   iaAvaliar: semPrograma,
   iaImportarRubrica: semPrograma,
+  iaChaveGemini: async () => ({ cadastrada: false, em: null }),
+  iaSalvarChaveGemini: semPrograma,
+  iaModeloGemini: async () => 'gemini-3.8-flash',
+  iaDefinirModeloGemini: semPrograma,
+  iaTestarGemini: semPrograma,
+  iaAvaliarVideo: semPrograma,
   versao: async () => 'navegador',
 }
 

@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleCheck, CircleX, KeyRound, RefreshCw, Terminal, Trash2 } from 'lucide-react'
+import { CircleCheck, CircleX, Clapperboard, KeyRound, RefreshCw, Terminal, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { noPrograma, ponte, type ModoIa } from '@/lib/armazenamento'
 import { Botao, Campo, Entrada, cx } from '@/components/ui'
 
+const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 const msg = (e: unknown) => (e instanceof Error ? e.message : 'Algo deu errado.')
 
 function Comando({ children }: { children: string }) {
@@ -44,9 +45,10 @@ export function SecaoIa() {
         </div>
       </fieldset>
       {atual === 'claude-code' ? <PainelClaudeCode /> : <PainelChave />}
+      <PainelGemini />
       <ul className="list-disc space-y-1 pl-5 text-[13px] text-cinza-600">
-        <li>A IA corrige só o PDF e a apresentação, uma parte de cada vez, com a rubrica da parte. O vídeo nunca vai para a IA.</li>
-        <li>Vão para a Anthropic só a rubrica e aquela parte do projeto: o PDF, ou o texto dos slides. O programa não manda o nome do estudante à parte, mas ele pode aparecer dentro do PDF ou dos slides.</li>
+        <li>A IA corrige uma parte de cada vez, com a rubrica da parte: o Claude corrige o PDF e a apresentação; o Gemini corrige o vídeo.</li>
+        <li>Vão para a Anthropic só a rubrica e aquela parte do projeto: o PDF, ou o texto dos slides. Para o Google vão só a rubrica e o vídeo (o arquivo é apagado de lá ao terminar). O programa não manda o nome do estudante à parte, mas ele pode aparecer dentro dos arquivos ou no vídeo.</li>
         <li>A IA só sugere: a nota vale depois que você confere e salva.</li>
       </ul>
     </div>
@@ -114,6 +116,63 @@ function PainelChave() {
       {temChave.data && (
         <div className="flex flex-wrap gap-2">
           <Botao variante="secundario" carregando={testar.isPending} onClick={() => testar.mutate()}>Testar chave</Botao>
+          <Botao variante="fantasma" onClick={() => salvarChave.mutate('')}><Trash2 className="size-4" aria-hidden />Remover chave</Botao>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Vídeo: Gemini (Google), que assiste ao vídeo inteiro. Chave própria, separada da Anthropic. */
+function PainelGemini() {
+  const qc = useQueryClient()
+  const situacao = useQuery({ queryKey: ['ia-chave-gemini'], queryFn: () => ponte.iaChaveGemini() })
+  const cadastrada = !!situacao.data?.cadastrada
+  const modelo = useQuery({ queryKey: ['ia-modelo-gemini'], queryFn: () => ponte.iaModeloGemini() })
+  const [chave, setChave] = useState('')
+  const [novoModelo, setNovoModelo] = useState<string | null>(null)
+  const salvarChave = useMutation({
+    mutationFn: (c: string) => ponte.iaSalvarChaveGemini(c),
+    onSuccess: (s) => { setChave(''); qc.setQueryData(['ia-chave-gemini'], s); toast.success(s.cadastrada ? 'Chave do Gemini salva neste computador.' : 'Chave do Gemini removida.') },
+    onError: (e) => toast.error(msg(e)),
+  })
+  const salvarModelo = useMutation({
+    mutationFn: (m: string) => ponte.iaDefinirModeloGemini(m),
+    onSuccess: (m) => { setNovoModelo(null); qc.setQueryData(['ia-modelo-gemini'], m); toast.success(`Modelo do vídeo: ${m}.`) },
+    onError: (e) => toast.error(msg(e)),
+  })
+  const testar = useMutation({
+    mutationFn: () => ponte.iaTestarGemini(),
+    onSuccess: (r) => toast.success(`O Gemini respondeu (${r.modelo}). Está tudo certo com a chave.`),
+    onError: (e) => toast.error(msg(e)),
+  })
+  const valorModelo = novoModelo ?? modelo.data ?? ''
+  return (
+    <div className="grid gap-3 rounded-md border border-cinza-200 p-4" data-testid="painel-gemini">
+      <p className="flex items-center gap-2 font-semibold"><Clapperboard className="size-4" aria-hidden />Vídeo: Gemini (Google)</p>
+      <p className="text-[14px] text-cinza-700">
+        O Gemini assiste ao vídeo inteiro (imagem e fala) e sugere a nota de cada critério, com os momentos do vídeo que usou como evidência.
+        Aceita vídeo no computador (.mp4, .mov, .webm, .avi, .wmv, até 2 GB) ou link do YouTube público ou não listado. Links do Google Drive não funcionam: baixe o vídeo.
+        A chave tem uma faixa gratuita com limite diário; acima dela, cobra por uso (poucos centavos de dólar por vídeo de alguns minutos; veja os preços em ai.google.dev/pricing).
+      </p>
+      <p className="text-[14px]" data-testid="situacao-chave-gemini">
+        Situação: {cadastrada ? <><strong className="text-sucesso-700">chave cadastrada</strong>{situacao.data?.em && <> em {dataHora(situacao.data.em)}</>}</> : <strong>sem chave</strong>}
+      </p>
+      <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); salvarChave.mutate(chave) }}>
+        <Campo rotulo={cadastrada ? 'Trocar a chave do Gemini' : 'Chave de API do Gemini'} dica="Crie em aistudio.google.com → Get API key. Depois de salva, fica cifrada neste computador e não pode ser vista nem copiada: só trocada ou removida." className="min-w-64 flex-1">
+          {(p) => <Entrada {...p} type="password" autoComplete="off" spellCheck={false} value={chave} onChange={(e) => setChave(e.target.value)} onCopy={(e) => e.preventDefault()} onCut={(e) => e.preventDefault()} onDragStart={(e) => e.preventDefault()} placeholder="AIza…" />}
+        </Campo>
+        <Botao type="submit" disabled={!chave.trim() || !noPrograma} carregando={salvarChave.isPending}><KeyRound className="size-4" aria-hidden />Salvar chave</Botao>
+      </form>
+      <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); salvarModelo.mutate(valorModelo) }}>
+        <Campo rotulo="Modelo do Gemini" dica="Deixe em branco para usar o padrão. Troque só se o Google lançar um modelo novo." className="min-w-64 flex-1">
+          {(p) => <Entrada {...p} spellCheck={false} value={valorModelo} onChange={(e) => setNovoModelo(e.target.value)} placeholder="gemini-3.8-flash" />}
+        </Campo>
+        <Botao type="submit" variante="secundario" disabled={!noPrograma || novoModelo === null} carregando={salvarModelo.isPending}>Salvar modelo</Botao>
+      </form>
+      {cadastrada && (
+        <div className="flex flex-wrap gap-2">
+          <Botao variante="secundario" carregando={testar.isPending} onClick={() => testar.mutate()}>Testar chave do Gemini</Botao>
           <Botao variante="fantasma" onClick={() => salvarChave.mutate('')}><Trash2 className="size-4" aria-hidden />Remover chave</Botao>
         </div>
       )}
