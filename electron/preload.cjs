@@ -49,5 +49,7 @@ contextBridge.exposeInMainWorld('ideathon', {
   iaDefinirModeloGemini: (modelo) => chamar('ia:definirModeloGemini', modelo),
   iaTestarGemini: (id) => chamar('ia:testarGemini', id),
   iaAvaliarVideo: (pedido) => chamar('ia:avaliarVideo', pedido),
+  /** Gera o PDF do relatório de avaliações e pergunta onde salvar; devolve o caminho (ou null se cancelar). */
+  gerarRelatorioPdf: (html, nomeSugerido) => chamar('relatorio:pdf', html, nomeSugerido),
   versao: () => chamar('app:versao'),
 })

@@ -471,6 +471,36 @@ export async function exportarCsv(f: FiltroAvaliacoes) {
   return '﻿' + [cab.map(esc).join(';'), ...linhas].join('\n')
 }
 
+/** Uma linha do relatório em PDF: o projeto, a nota (total e por parte) e o resumo da avaliação. */
+export interface LinhaRelatorio {
+  projetoNome: string
+  estudante: string
+  anoEscolar: number | null
+  nre: string
+  status: StatusAvaliacao
+  notaFinal: number | null
+  resumo: string
+  revisadoHumanamente: boolean
+  avaliador: string
+  atualizadoEm: string
+  partes: { parte: Parte; pontos: number; maximo: number }[]
+}
+
+/** Avaliações do filtro atual para o relatório em PDF, da maior para a menor nota (sem nota no fim). */
+export async function dadosRelatorio(f: FiltroAvaliacoes): Promise<LinhaRelatorio[]> {
+  const linhas = filtrarAvaliacoes(f).map((a): LinhaRelatorio => {
+    const p = db.projetos.find((x) => x.id === a.projetoId)
+    const porParte = notaPorParte(a)
+    return {
+      projetoNome: a.projetoNome, estudante: a.estudante, anoEscolar: a.anoEscolar, nre: p?.nre ?? '',
+      status: a.status, notaFinal: a.notaFinal, resumo: a.resumo.trim(), revisadoHumanamente: a.revisadoHumanamente,
+      avaliador: a.avaliador, atualizadoEm: a.atualizadoEm,
+      partes: (PARTES.filter((k) => porParte[k] !== undefined)).map((k) => ({ parte: k, pontos: porParte[k]!, maximo: a.distribuicao?.[k] ?? 0 })),
+    }
+  })
+  return linhas.sort((x, y) => (y.notaFinal ?? -1) - (x.notaFinal ?? -1) || x.projetoNome.localeCompare(y.projetoNome, 'pt-BR'))
+}
+
 /** Pontos de cada parte segundo o último salvamento. */
 function notaPorParte(a: Avaliacao): Partial<Record<Parte, number>> {
   if (!a.distribuicao) return {}
