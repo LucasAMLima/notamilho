@@ -9,8 +9,8 @@ const PROPORCAO_NIVEIS = [0.2, 0.6, 0.8, 1]
 
 const meioPonto = (n: number) => Math.round(n * 2) / 2
 
-/** Pontos com vírgula decimal (22,5) e sem casas quando inteiro. */
-export const fmtPontos = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+/** Pontos com vírgula decimal (22,5) e sem casas quando inteiro (até 2 casas, por causa do ajuste de desempate). */
+export const fmtPontos = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
 
 /** Maior pontuação possível de um critério regular (o nível mais alto). */
 export const maximoDoCriterio = (c: Criterio) => Math.max(0, ...c.niveis.map((l) => l.pontos))

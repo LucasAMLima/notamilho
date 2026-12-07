@@ -330,6 +330,7 @@ function registrarOperacoes() {
     return c ? { ext: path.extname(c).slice(1).toLowerCase(), bytes: await fsp.readFile(c) } : null
   }))
   ipc('ia:importarRubrica', async (pedido) => ia.importarRubrica(via(), pedido))
+  ipc('ia:desempatar', async (pedido) => ia.desempatar(via(), pedido))
 
   /*
    * Vídeo: Gemini (Google). Várias chaves, cada uma cifrada com safeStorage, com apelido e data.

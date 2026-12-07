@@ -90,6 +90,29 @@ export interface ParteAvaliacao {
   notas: NotaCriterio[]
 }
 
+/**
+ * Desempate no ranking: projetos revisados com a mesma nota final são ordenados
+ * (sugestão do Claude a partir dos relatórios, decisão do professor) e a nota
+ * final ganha um pequeno ajuste para que não fiquem mais empatados.
+ */
+export interface Desempate {
+  /** Nota final calculada pela rubrica, antes do ajuste. */
+  notaBase: number
+  /** O que foi somado à nota base (zero para o primeiro colocado, negativo para os outros). */
+  ajuste: number
+  /** Nota em que os projetos estavam empatados. */
+  notaEmpate: number
+  /** Posição no grupo de empatados (1 = à frente) e quantos estavam empatados. */
+  posicao: number
+  empatados: number
+  /** "Critério desempate": por que este projeto ficou à frente (ou atrás) dos outros empatados. */
+  criterio: string
+  /** Modelo que sugeriu a ordem (null quando o professor ordenou sem IA). */
+  modelo: string | null
+  por: string
+  em: string
+}
+
 export interface Avaliacao {
   id: string
   projetoId: string
@@ -100,6 +123,8 @@ export interface Avaliacao {
   partes: Partial<Record<Parte, ParteAvaliacao>>
   /** Rejeitada pelo programa por ter um arquivo só (volta para correção se os arquivos forem completados). */
   rejeitadoAutomatico?: boolean
+  /** Desempate aplicado no ranking (some se a nota da rubrica mudar). */
+  desempate?: Desempate
   /** Pontos de cada parte usados no último salvamento (o cenário daquele momento). */
   distribuicao: Partial<Record<Parte, number>> | null
   criadoPor: string
@@ -120,7 +145,7 @@ export interface Configuracao {
   rubricas: Partial<Record<Parte, string>>
 }
 
-export type AcaoHistorico = 'criada' | 'ia' | 'revisao_manual' | 'rejeitada'
+export type AcaoHistorico = 'criada' | 'ia' | 'revisao_manual' | 'rejeitada' | 'desempate'
 
 export interface RegistroHistorico {
   id: string

@@ -100,6 +100,8 @@ function Editor({ dados }: { dados: Awaited<ReturnType<typeof api.obterAvaliacao
   }
 
   const nota = calcularNotaFinal(partes.map((p) => ({ parte: p.parte, rubrica: p.rubrica, notas: notas[p.parte] ?? [] })), pontos)
+  /** O desempate do ranking continua valendo se a nota da rubrica e a situação "Revisado" não mudarem. */
+  const desempateValido = !!av.desempate && situacao === 'revisado' && Math.abs(av.desempate.notaBase - nota.total) < 0.001
   const atualizar = useCallback((parte: Parte, cid: string, parcial: Partial<NotaCriterio>) => {
     setSujo(true)
     setNotas((ns) => ({ ...ns, [parte]: (ns[parte] ?? []).map((n) => (n.criterioId === cid ? { ...n, ...parcial } : n)) }))
@@ -279,11 +281,17 @@ function Editor({ dados }: { dados: Awaited<ReturnType<typeof api.obterAvaliacao
                       <td className="num py-2 text-right font-semibold">{fmtPontos(x.pontos)} / {fmtPontos(x.vale)}</td>
                     </tr>
                   ))}
-                  <tr className="border-t-2 border-cinza-300"><td className="py-2 font-semibold">Nota final</td><td /><td className="num py-2 text-right text-[18px] font-semibold">{fmtPontos(nota.total)} / {fmtPontos(nota.maximo)}</td></tr>
+                  <tr className="border-t-2 border-cinza-300"><td className="py-2 font-semibold">{desempateValido ? 'Nota da rubrica' : 'Nota final'}</td><td /><td className="num py-2 text-right text-[18px] font-semibold">{fmtPontos(nota.total)} / {fmtPontos(nota.maximo)}</td></tr>
+                  {desempateValido && av.desempate && (
+                    <tr className="border-t border-cinza-200"><td className="py-2 font-semibold">Nota final (com desempate)</td><td /><td className="num py-2 text-right text-[18px] font-semibold">{fmtPontos(nota.total + av.desempate.ajuste)} / {fmtPontos(nota.maximo)}</td></tr>
+                  )}
                 </tbody>
               </table>
+              {av.desempate && !desempateValido && (
+                <p className="flex items-start gap-2 rounded-md bg-aviso-50 px-3 py-2.5 text-[14px] text-aviso-700"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />A nota ou a situação mudou nesta revisão: ao salvar, o desempate é desfeito, o critério de desempate sai do resumo e o projeto volta a ser comparado no Ranking.</p>
+              )}
               {nota.pendentes > 0 && <p className="flex items-start gap-2 rounded-md bg-aviso-50 px-3 py-2.5 text-[14px] text-aviso-700"><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />{nota.pendentes} {nota.pendentes === 1 ? 'critério ainda sem nível' : 'critérios ainda sem nível'}.</p>}
-              <Campo rotulo="Resumo da avaliação" dica="Aparece para quem consultar o projeto.">
+              <Campo rotulo="Resumo da avaliação" dica={av.desempate ? 'Aparece para quem consultar o projeto. O parágrafo "Critério desempate" é mantido pelo Ranking.' : 'Aparece para quem consultar o projeto.'}>
                 {(p) => <AreaTexto {...p} rows={6} value={resumo} onChange={(e) => { setResumo(e.target.value); setSujo(true) }} />}
               </Campo>
               <fieldset>

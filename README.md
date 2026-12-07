@@ -50,6 +50,14 @@ O vídeo é corrigido pelo **Gemini** (Google), que assiste ao vídeo inteiro, i
 - Na tela de **Revisar**, no critério do vídeo, **Avaliar Vídeo com IA** mostra o andamento num painel e aplica o nível sugerido de cada critério, com a justificativa e os **momentos do vídeo (MM:SS)** usados como evidência. O professor confere (abrindo o vídeo nesses momentos), ajusta e salva: só então vira nota. O histórico registra o modelo usado.
 - Testes: `node testes/gemini.mjs` (serviço) e `npm run build && xvfb-run -a node testes/video-ia.mjs` (programa), os dois contra um Gemini falso local (`testes/gemini-falso.mjs`).
 
+### Ranking e desempate com IA (Claude)
+Em **Ranking** ficam os projetos revisados, da maior para a menor nota (com filtro por ano escolar). Projetos com a mesma nota final aparecem num grupo de empate, com dois botões:
+
+- **Desempatar com IA**: o Claude (plano Claude ou chave de API, como na correção) compara só os empatados, guiado pela rubrica, a partir dos **relatórios de correção já feitos** de cada um (nível e justificativa de cada critério do PDF/PPT e do vídeo, e o resumo). Nenhum arquivo, apresentação ou vídeo é enviado de novo. Ele devolve a ordem e uma justificativa curta para cada projeto.
+- **Ordenar sem IA**: o professor ordena e escreve a justificativa.
+
+O professor muda a ordem com as setas, ajusta os textos e clica em **Aplicar desempate**. A nota final muda para não haver mais empate: o primeiro mantém a nota e cada seguinte fica 0,1 ponto abaixo do anterior (0,01 se não couber antes da próxima nota do ranking). Cada projeto do grupo ganha, no fim do **Resumo da avaliação**, o parágrafo **Critério desempate** (também numa coluna do CSV), e o histórico registra o desempate. Se a nota da rubrica mudar depois, ou a avaliação deixar de estar como Revisado, o desempate é desfeito, o parágrafo sai do resumo e o projeto volta a aparecer empatado. Teste: `npm run build && xvfb-run -a node testes/desempate.mjs`.
+
 ## Stack
 React 19 + TypeScript + Vite, TanStack Router (rotas com code splitting) e TanStack Query, Tailwind CSS 4, Radix (dialog e tabs), lucide-react, sonner (toasts), fflate (cópia de segurança em .zip e leitura do texto do .pptx).
 

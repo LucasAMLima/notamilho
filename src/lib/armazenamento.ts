@@ -45,6 +45,8 @@ export interface PonteIdeathon {
   iaTestar(): Promise<boolean>
   iaAvaliar(pedido: unknown): Promise<{ dados: unknown; modelo: string }>
   iaImportarRubrica(pedido: { texto?: string; pdfBase64?: string; nomeArquivo?: string }): Promise<{ dados: unknown; modelo: string }>
+  /** Ordem sugerida para projetos empatados, a partir dos relatórios já feitos (só texto). */
+  iaDesempatar(pedido: unknown): Promise<{ dados: unknown; modelo: string }>
   /** Vídeo: Gemini (Google), com chave própria. */
   /** Chaves do Gemini (apelido e data). A chave nunca volta para a janela. */
   iaChavesGemini(): Promise<ChaveGeminiPublica[]>
@@ -93,6 +95,7 @@ const ponteNavegador: PonteIdeathon = {
   iaTestar: semPrograma,
   iaAvaliar: semPrograma,
   iaImportarRubrica: semPrograma,
+  iaDesempatar: semPrograma,
   iaChavesGemini: async () => [],
   iaAdicionarChaveGemini: semPrograma,
   iaRemoverChaveGemini: semPrograma,

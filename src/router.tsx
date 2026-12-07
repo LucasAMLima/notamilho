@@ -7,6 +7,7 @@ const Avaliacoes = lazyRouteComponent(() => import('@/pages/Avaliacoes'), 'Avali
 const Historico = lazyRouteComponent(() => import('@/pages/Historico'), 'Historico')
 const Inicio = lazyRouteComponent(() => import('@/pages/Inicio'), 'Inicio')
 const ProjetoDetalhe = lazyRouteComponent(() => import('@/pages/ProjetoDetalhe'), 'ProjetoDetalhe')
+const Ranking = lazyRouteComponent(() => import('@/pages/Ranking'), 'Ranking')
 const Projetos = lazyRouteComponent(() => import('@/pages/Projetos'), 'Projetos')
 const Revisar = lazyRouteComponent(() => import('@/pages/Revisar'), 'Revisar')
 const RubricaEditar = lazyRouteComponent(() => import('@/pages/RubricaEditar'), 'RubricaEditar')
@@ -37,6 +38,7 @@ const arvore = raiz.addChildren([
     createRoute({ getParentRoute: () => painel, path: '/avaliacoes', component: Avaliacoes, validateSearch: validarBusca }),
     r('/avaliacoes/$id/revisar', Revisar),
     r('/avaliacoes/$id/historico', Historico),
+    r('/ranking', Ranking),
     r('/rubricas', Rubricas),
     r('/rubricas/nova', RubricaNova),
     createRoute({ getParentRoute: () => painel, path: '/rubricas/novo', beforeLoad: () => { throw redirect({ to: '/rubricas/nova' }) } }),

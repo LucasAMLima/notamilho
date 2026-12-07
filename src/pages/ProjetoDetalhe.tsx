@@ -85,7 +85,7 @@ export function ProjetoDetalhe() {
                     {av.revisadoHumanamente && <span className="text-[13px] text-sucesso-700">Conferida por pessoa</span>}
                   </div>
                   <p className="mt-1.5 text-[14px] text-cinza-600">{av.avaliador} · atualizada em {dataHora(av.atualizadoEm)}</p>
-                  {av.resumo && <p className="mt-3 max-w-prose">{av.resumo}</p>}
+                  {av.resumo && <p className="mt-3 max-w-prose whitespace-pre-line" data-resumo>{av.resumo}</p>}
                 </div>
                 <div className="flex items-center gap-4">
                   <span className="num text-[34px] font-semibold">{av.notaFinal !== null ? fmtPontos(av.notaFinal) : <span className="text-cinza-400">—</span>}</span>
