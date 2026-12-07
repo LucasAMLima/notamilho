@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Download, Search } from 'lucide-react'
+import { Download, FileText, Search } from 'lucide-react'
 import { useDeferredValue, useState } from 'react'
 import { toast } from 'sonner'
 import * as api from '@/lib/api'
@@ -9,6 +9,8 @@ import { anoTexto, dataCurta, statusAvaliacao } from '@/lib/rotulos'
 import type { StatusAvaliacao } from '@/lib/types'
 import { Botao, Cabecalho, CabecalhoOrdenavel, Cartao, Entrada, Erro, EsqueletoLista, Paginacao, Selecao, Selo, Vazio, useTitulo } from '@/components/ui'
 import { fmtPontos } from '@/lib/nota'
+import { noPrograma, ponte } from '@/lib/armazenamento'
+import { htmlRelatorio } from '@/lib/relatorio'
 
 export function Avaliacoes() {
   useTitulo('Avaliações')
@@ -18,6 +20,7 @@ export function Avaliacoes() {
   const q = useQuery({ queryKey: ['avaliacoes', filtro], queryFn: () => api.listarAvaliacoes(filtro), placeholderData: keepPreviousData })
   const anos = useQuery({ queryKey: ['anos'], queryFn: api.anosEscolares })
   const [exportando, setExportando] = useState(false)
+  const [gerando, setGerando] = useState(false)
   const filtrando = Boolean(f.busca || f.status || f.ano)
 
   async function exportar() {
@@ -34,10 +37,32 @@ export function Avaliacoes() {
     } finally { setExportando(false) }
   }
 
+  /** Relatório em PDF das avaliações do filtro atual: nome do projeto, pontuação e resumo. */
+  async function gerarRelatorio() {
+    setGerando(true)
+    try {
+      const linhas = await api.dadosRelatorio(filtro)
+      const descricao = [
+        f.busca && `busca "${f.busca}"`,
+        f.status && statusAvaliacao[f.status as StatusAvaliacao]?.rotulo,
+        f.ano && anoTexto(Number(f.ano)),
+      ].filter(Boolean).join(' · ')
+      const html = htmlRelatorio(linhas, { filtro: descricao })
+      const caminho = await ponte.gerarRelatorioPdf(html, `relatorio-avaliacoes-${new Date().toISOString().slice(0, 10)}.pdf`)
+      if (caminho) toast.success(`Relatório salvo com ${linhas.length} ${linhas.length === 1 ? 'avaliação' : 'avaliações'}.`, { description: caminho })
+      else if (!noPrograma) toast.info('Relatório aberto em outra aba. Use Ctrl+P → Salvar como PDF.')
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Não foi possível gerar o relatório.')
+    } finally { setGerando(false) }
+  }
+
   return (
     <>
       <Cabecalho titulo="Avaliações" subtitulo={q.data ? `${q.data.total} ${filtrando ? 'encontradas' : 'no total'}` : 'Carregando…'}
-        acoes={<Botao variante="secundario" onClick={exportar} carregando={exportando} disabled={!q.data?.total}><Download className="size-4" aria-hidden />Exportar CSV{filtrando ? ' do filtro' : ''}</Botao>} />
+        acoes={<>
+          <Botao variante="secundario" onClick={exportar} carregando={exportando} disabled={!q.data?.total}><Download className="size-4" aria-hidden />Exportar CSV{filtrando ? ' do filtro' : ''}</Botao>
+          <Botao onClick={gerarRelatorio} carregando={gerando} disabled={!q.data?.total}><FileText className="size-4" aria-hidden />Gerar relatórios</Botao>
+        </>} />
       <Cartao>
         <div role="search" className="grid gap-3 border-b border-cinza-200 p-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_200px_200px]">
           <div className="relative">

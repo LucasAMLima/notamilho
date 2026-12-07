@@ -1,6 +1,6 @@
 # Ideathon
 
-Ideathon é um programa para Windows de avaliação de projetos do Agrinho: cadastro de projetos com PDF, apresentação (PPT) e vídeo, correção de cada parte com a sua rubrica, distribuição configurável dos 100 pontos, primeira leitura por IA (opcional, com chave própria; vídeo pelo Gemini), revisão humana, histórico e exportação no formato da planilha oficial. Tudo fica no computador de quem usa.
+Ideathon é um programa para Windows de avaliação de projetos do Agrinho: cadastro de projetos com PDF, apresentação (PPT) e vídeo, correção de cada parte com a sua rubrica, distribuição configurável dos 100 pontos, primeira leitura por IA (opcional, com chave própria; vídeo pelo Gemini), revisão humana, histórico, exportação no formato da planilha oficial e relatório em PDF (Avaliações → **Gerar relatórios**: nome do projeto, pontuação e resumo de cada avaliação do filtro atual). Tudo fica no computador de quem usa.
 
 ## Programa para Windows
 
@@ -32,6 +32,7 @@ npm run programa     # build + abre o programa (Electron)
 npm run instalador   # build + gera release/Ideathon-Setup-<versão>.exe (no Windows)
 npm run lint
 npm run build && node testes/programa.mjs   # teste de ponta a ponta do programa (no Linux: xvfb-run -a)
+npm run build && node testes/relatorio-pdf.mjs   # botão Gerar relatórios (PDF)
 ```
 
 ### Correção com IA (opcional)

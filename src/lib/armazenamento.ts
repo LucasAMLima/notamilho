@@ -54,6 +54,8 @@ export interface PonteIdeathon {
   iaDefinirModeloGemini(modelo: string): Promise<string>
   iaTestarGemini(id: string): Promise<{ ok: boolean; modelo: string }>
   iaAvaliarVideo(pedido: unknown): Promise<{ dados: unknown; modelo: string }>
+  /** Gera o PDF do relatório (HTML pronto) e pergunta onde salvar; null se cancelar. */
+  gerarRelatorioPdf(html: string, nomeSugerido: string): Promise<string | null>
   versao(): Promise<string>
 }
 
@@ -100,6 +102,13 @@ const ponteNavegador: PonteIdeathon = {
   iaDefinirModeloGemini: semPrograma,
   iaTestarGemini: semPrograma,
   iaAvaliarVideo: semPrograma,
+  // No navegador (modo de teste) abre o relatório numa aba; Ctrl+P → "Salvar como PDF".
+  gerarRelatorioPdf: async (html) => {
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
+    window.open(url, '_blank', 'noopener')
+    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    return null
+  },
   versao: async () => 'navegador',
 }
 

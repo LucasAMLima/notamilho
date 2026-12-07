@@ -19,6 +19,7 @@ const backup = require('./backup.cjs')
 const anexos = require('./anexos.cjs')
 const claudeCode = require('./claudeCode.cjs')
 const pastaProjetos = require('./pastaProjetos.cjs')
+const relatorio = require('./relatorio.cjs')
 
 const ESQUEMA = 'app'
 const HOST = 'ideathon'
@@ -293,6 +294,21 @@ function registrarOperacoes() {
     if (r.canceled || !r.filePaths[0]) return false
     await backup.restaurar(r.filePaths[0], pasta, ARQ_DADOS, [ANTIGO.arqDados])
     return true
+  })
+
+  /** "Gerar relatórios" em Avaliações: transforma o HTML do relatório em PDF, pergunta onde salvar e abre o arquivo. */
+  ipc('relatorio:pdf', async (html, nomeSugerido) => {
+    const pdf = await relatorio.gerarPdf(html)
+    const nome = String(nomeSugerido ?? '').replace(/[^\w .-]/g, '').slice(0, 80) || 'relatorio-avaliacoes.pdf'
+    const r = await dialog.showSaveDialog(janela, {
+      title: 'Salvar relatório em PDF', defaultPath: path.join(app.getPath('documents'), nome.endsWith('.pdf') ? nome : `${nome}.pdf`),
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    })
+    if (r.canceled || !r.filePath) return null
+    const destino = r.filePath.toLowerCase().endsWith('.pdf') ? r.filePath : `${r.filePath}.pdf`
+    await fsp.writeFile(destino, pdf)
+    shell.openPath(destino).catch(() => {})
+    return destino
   })
 
   ipc('ia:temChave', () => !!config.chaveIa)
