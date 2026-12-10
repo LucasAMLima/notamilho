@@ -2,6 +2,11 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    ignore:
+      # typescript-eslint ainda exige TypeScript abaixo de 6.1: o TypeScript 7 quebra o npm ci.
+      # Tirar esta regra quando o typescript-eslint aceitar o TypeScript 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
       day: monday
